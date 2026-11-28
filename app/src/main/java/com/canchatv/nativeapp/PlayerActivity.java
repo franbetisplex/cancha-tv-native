@@ -51,15 +51,11 @@ public class PlayerActivity extends Activity implements SurfaceHolder.Callback {
         surface = findViewById(R.id.player_surface);
         surface.getHolder().addCallback(this);
 
-        mpv = new MPV();
-        mpv.create(getApplicationContext());
-        mpv.setOptionString("vo", "gpu");
-        mpv.setOptionString("gpu-context", "android");
+        mpv = new MPV(getApplicationContext(), getFilesDir().getAbsolutePath(), getCacheDir().getAbsolutePath());
         mpv.setOptionString("hwdec", "auto-safe");
         mpv.setOptionString("keep-open", "no");
         mpv.setOptionString("user-agent", Config.USER_AGENT);
         mpv.setOptionString("network-timeout", "10");
-        mpv.init();
 
         hideOverlaySoon();
     }
@@ -154,7 +150,7 @@ public class PlayerActivity extends Activity implements SurfaceHolder.Callback {
                 mpv.detachSurface();
                 attached = false;
             }
-            mpv.destroy();
+            mpv.close();
             mpv = null;
         }
     }
