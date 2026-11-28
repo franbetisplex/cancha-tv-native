@@ -59,7 +59,6 @@ public class MatchAdapter extends RecyclerView.Adapter<MatchAdapter.Holder> {
             empty.setText(R.string.no_signal);
             empty.setTextColor(context.getResources().getColor(R.color.text_muted));
             empty.setTextSize(14);
-            empty.setPadding(0, dp(context, 8), 0, 0);
             holder.signals.addView(empty);
             return;
         }
@@ -72,16 +71,17 @@ public class MatchAdapter extends RecyclerView.Adapter<MatchAdapter.Holder> {
                     : Names.find(signal.name, streams);
 
             TextView button = new TextView(context);
-            button.setText("▶  " + signal.name);
-            button.setTextSize(15);
+            button.setText("\u25b6  " + signal.name);
+            button.setTextSize(14);
             button.setTypeface(Typeface.DEFAULT_BOLD);
             button.setGravity(Gravity.CENTER);
 
             LinearLayout.LayoutParams params = new LinearLayout.LayoutParams(
-                    LinearLayout.LayoutParams.MATCH_PARENT,
-                    dp(context, 52));
-            params.topMargin = dp(context, 8);
+                    LinearLayout.LayoutParams.WRAP_CONTENT,
+                    dp(context, 44));
+            params.setMargins(0, 0, dp(context, 8), 0);
             button.setLayoutParams(params);
+            button.setPadding(dp(context, 16), 0, dp(context, 16), 0);
 
             if (stream == null) {
                 button.setTextColor(context.getResources().getColor(R.color.text_muted));
@@ -118,7 +118,7 @@ public class MatchAdapter extends RecyclerView.Adapter<MatchAdapter.Holder> {
         return matches.size();
     }
 
-    class Holder extends RecyclerView.ViewHolder {
+    static class Holder extends RecyclerView.ViewHolder {
         final TextView time;
         final TextView competition;
         final TextView teams;
