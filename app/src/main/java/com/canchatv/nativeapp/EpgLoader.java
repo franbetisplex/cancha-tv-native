@@ -66,11 +66,7 @@ public class EpgLoader {
     }
 
     private static Map<String, List<Programme>> download(Set<String> wanted) throws Exception {
-        HttpURLConnection connection = (HttpURLConnection) new URL(Config.EPG_URL).openConnection();
-        connection.setConnectTimeout(20000);
-        connection.setReadTimeout(90000);
-        connection.setRequestProperty("User-Agent", Config.USER_AGENT);
-        InputStream input = connection.getInputStream();
+        InputStream input = Http.stream(Config.EPG_URL);
         try {
             return parse(input, wanted);
         } finally {
