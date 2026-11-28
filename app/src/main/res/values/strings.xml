@@ -26,4 +26,5 @@
     <string name="player_loading">Cargando se\u00f1al\u2026</string>
     <string name="player_error">No se puede reproducir esta se\u00f1al. Pulsa OK para reintentar.</string>
     <string name="player_hint">OK pausa \u00b7 \u25c0 \u25b6 10 s \u00b7 \u25b2 \u25bc volumen \u00b7 ATR\u00c1S salir</string>
+    <string name="versus">vs</string>
 </resources>
