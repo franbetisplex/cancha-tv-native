@@ -16,27 +16,51 @@ public class Names {
         return text;
     }
 
-    // Busca el canal de la lista M3U que corresponde a la senal del partido.
+    // "DAZN LaLiga HD" y "DAZN LaLiga" son el mismo canal.
+    private static String clean(String value) {
+        String text = normalize(value);
+        text = text.replaceAll("\\b(fhd|uhd|hd|sd|4k|8k|hevc|h265|h264|1080p|720p)\\b", " ");
+        return text.replaceAll("\\s+", " ").trim();
+    }
+
+    // Busca en la lista M3U el canal que corresponde a la senal del partido.
     public static String find(String signal, Map<String, String> streams) {
-        String target = normalize(signal);
-        if (target.length() < 4 || streams == null || streams.isEmpty()) {
+        String target = clean(signal);
+        if (target.length() < 3 || streams == null || streams.isEmpty()) {
             return null;
-        }
-        if (streams.containsKey(target)) {
-            return streams.get(target);
         }
 
         String bestKey = null;
+        int bestDiff = Integer.MAX_VALUE;
+
         for (String key : streams.keySet()) {
-            if (key.length() < 4) {
+            String candidate = clean(key);
+            if (candidate.length() < 3) {
                 continue;
             }
-            if (key.contains(target) || target.contains(key)) {
-                if (bestKey == null || key.length() > bestKey.length()) {
-                    bestKey = key;
-                }
+            if (!candidate.equals(target) && !wordsInside(target, candidate) && !wordsInside(candidate, target)) {
+                continue;
+            }
+            int diff = Math.abs(candidate.length() - target.length());
+            if (diff < bestDiff) {
+                bestDiff = diff;
+                bestKey = key;
             }
         }
+
         return bestKey == null ? null : streams.get(bestKey);
+    }
+
+    private static boolean wordsInside(String inner, String outer) {
+        String[] words = inner.split(" ");
+        if (words.length == 0) {
+            return false;
+        }
+        for (String word : words) {
+            if (word.length() < 3 || !outer.contains(word)) {
+                return false;
+            }
+        }
+        return true;
     }
 }
