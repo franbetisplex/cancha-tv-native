@@ -114,6 +114,9 @@ public class MainActivity extends Activity {
 
     private void reload() {
         pending = 2;
+        // Al entrar se vuelve a pedir todo: partidos, canales y guia.
+        guideLoaded = false;
+        guideStatus = "";
         loadMatches();
         loadChannels();
     }
@@ -296,6 +299,9 @@ public class MainActivity extends Activity {
                             channelsGrid.setAdapter(new ChannelAdapter(data));
                             restoreFocus(channelsGrid, index);
                             bindMatches(focusedIndex(matchesList));
+                            if (tab == TAB_GUIDE) {
+                                loadGuide();
+                            }
                             channelsStatus = withStamp(getString(R.string.channel_count, data.size()));
                         }
                         finishLoading();
