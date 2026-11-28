@@ -1,20 +1,14 @@
 <?xml version="1.0" encoding="utf-8"?>
 <FrameLayout xmlns:android="http://schemas.android.com/apk/res/android"
-    xmlns:app="http://schemas.android.com/apk/res-auto"
     android:layout_width="match_parent"
     android:layout_height="match_parent"
     android:background="@android:color/black">
 
-    <androidx.media3.ui.PlayerView
-        android:id="@+id/player_view"
+    <SurfaceView
+        android:id="@+id/player_surface"
         android:layout_width="match_parent"
         android:layout_height="match_parent"
-        android:background="@android:color/black"
-        app:auto_show="true"
-        app:resize_mode="fit"
-        app:show_buffering="always"
-        app:show_timeout="6000"
-        app:use_controller="true" />
+        android:keepScreenOn="true" />
 
     <TextView
         android:id="@+id/player_title"
@@ -28,18 +22,14 @@
         android:textSize="16sp" />
 
     <TextView
-        android:id="@+id/player_error"
+        android:id="@+id/player_hint"
         android:layout_width="wrap_content"
         android:layout_height="wrap_content"
-        android:layout_gravity="center"
-        android:background="#CC000000"
-        android:clickable="true"
-        android:focusable="true"
-        android:gravity="center"
-        android:maxWidth="640dp"
-        android:padding="24dp"
-        android:text="@string/player_error"
+        android:layout_gravity="bottom|center_horizontal"
+        android:layout_margin="24dp"
+        android:background="#66000000"
+        android:padding="12dp"
+        android:text="@string/player_hint"
         android:textColor="@color/text_primary"
-        android:textSize="18sp"
-        android:visibility="gone" />
+        android:textSize="14sp" />
 </FrameLayout>
