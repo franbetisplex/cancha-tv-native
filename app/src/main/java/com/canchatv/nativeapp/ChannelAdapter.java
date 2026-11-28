@@ -14,13 +14,16 @@ import androidx.recyclerview.widget.RecyclerView;
 import com.bumptech.glide.Glide;
 
 import java.util.List;
+import java.util.Map;
 
 public class ChannelAdapter extends RecyclerView.Adapter<ChannelAdapter.Holder> {
 
     private final List<Channel> channels;
+    private final Map<String, String> nowTitles;
 
-    public ChannelAdapter(List<Channel> channels) {
+    public ChannelAdapter(List<Channel> channels, Map<String, String> nowTitles) {
         this.channels = channels;
+        this.nowTitles = nowTitles;
     }
 
     @NonNull
@@ -35,6 +38,15 @@ public class ChannelAdapter extends RecyclerView.Adapter<ChannelAdapter.Holder> 
         Channel channel = channels.get(position);
         holder.name.setText(channel.name);
         holder.initial.setText(initialOf(channel.name));
+
+        // Lo que el canal esta echando ahora mismo, segun la guia.
+        String now = nowTitles.get(EpgLoader.key(channel.name));
+        if (now == null || now.isEmpty()) {
+            holder.now.setVisibility(View.GONE);
+        } else {
+            holder.now.setVisibility(View.VISIBLE);
+            holder.now.setText(now);
+        }
 
         if (channel.logo != null && channel.logo.startsWith("http")) {
             holder.initial.setVisibility(View.GONE);
@@ -61,12 +73,14 @@ public class ChannelAdapter extends RecyclerView.Adapter<ChannelAdapter.Holder> 
     class Holder extends RecyclerView.ViewHolder {
         final TextView name;
         final TextView initial;
+        final TextView now;
         final ImageView logo;
 
         Holder(View view) {
             super(view);
             name = view.findViewById(R.id.channel_name);
             initial = view.findViewById(R.id.channel_initial);
+            now = view.findViewById(R.id.channel_now);
             logo = view.findViewById(R.id.channel_logo);
 
             view.setOnClickListener(new View.OnClickListener() {
