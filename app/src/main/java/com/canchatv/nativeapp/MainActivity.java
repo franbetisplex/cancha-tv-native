@@ -15,7 +15,6 @@ import androidx.recyclerview.widget.RecyclerView;
 import java.text.SimpleDateFormat;
 import java.util.ArrayList;
 import java.util.Date;
-import java.util.HashMap;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
@@ -39,7 +38,6 @@ public class MainActivity extends Activity {
     private final List<Match> matches = new ArrayList<>();
     private final List<Channel> channels = new ArrayList<>();
     private final List<GuideEntry> guide = new ArrayList<>();
-    private final Map<String, String> streams = new HashMap<>();
 
     private MatchAdapter matchesAdapter;
     private ChannelAdapter channelsAdapter;
@@ -77,7 +75,7 @@ public class MainActivity extends Activity {
         guideList.setItemAnimator(null);
         channelsGrid.setItemAnimator(null);
 
-        matchesAdapter = new MatchAdapter(matches, streams);
+        matchesAdapter = new MatchAdapter(matches, channels);
         channelsAdapter = new ChannelAdapter(channels);
         guideAdapter = new GuideAdapter(guide);
         matchesList.setAdapter(matchesAdapter);
@@ -304,10 +302,6 @@ public class MainActivity extends Activity {
                             int index = focusedIndex(channelsGrid);
                             channels.clear();
                             channels.addAll(data);
-                            streams.clear();
-                            for (Channel channel : data) {
-                                streams.put(Names.normalize(channel.name), channel.url);
-                            }
                             channelsAdapter.notifyDataSetChanged();
                             restoreFocus(channelsGrid, index);
                             bindMatches(focusedIndex(matchesList));
