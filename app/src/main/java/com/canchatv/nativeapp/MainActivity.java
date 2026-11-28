@@ -9,6 +9,7 @@ import android.widget.ProgressBar;
 import android.widget.TextView;
 
 import androidx.recyclerview.widget.GridLayoutManager;
+import androidx.recyclerview.widget.LinearLayoutManager;
 import androidx.recyclerview.widget.RecyclerView;
 
 import java.text.SimpleDateFormat;
@@ -21,22 +22,33 @@ import java.util.Map;
 
 public class MainActivity extends Activity {
 
+    private static final int TAB_MATCHES = 0;
+    private static final int TAB_GUIDE = 1;
+    private static final int TAB_CHANNELS = 2;
+
     private TextView tabMatches;
+    private TextView tabGuide;
     private TextView tabChannels;
     private TextView status;
     private ProgressBar loader;
-    private RecyclerView matchesGrid;
+    private RecyclerView matchesList;
+    private RecyclerView guideList;
     private RecyclerView channelsGrid;
 
     private final Handler main = new Handler(Looper.getMainLooper());
     private final List<Match> matches = new ArrayList<>();
+    private final List<Channel> channels = new ArrayList<>();
+    private final List<GuideEntry> guide = new ArrayList<>();
     private final Map<String, String> streams = new HashMap<>();
 
-    private boolean showingMatches = true;
+    private int tab = TAB_MATCHES;
     private boolean firstRun = true;
     private int pending = 2;
     private String matchesStatus = "";
+    private String guideStatus = "";
     private String channelsStatus = "";
+    private boolean guideLoading = false;
+    private boolean guideLoaded = false;
 
     @Override
     protected void onCreate(Bundle savedInstanceState) {
@@ -44,29 +56,38 @@ public class MainActivity extends Activity {
         setContentView(R.layout.activity_main);
 
         tabMatches = findViewById(R.id.tab_matches);
+        tabGuide = findViewById(R.id.tab_guide);
         tabChannels = findViewById(R.id.tab_channels);
         status = findViewById(R.id.status);
         loader = findViewById(R.id.loader);
-        matchesGrid = findViewById(R.id.matches_grid);
+        matchesList = findViewById(R.id.matches_grid);
+        guideList = findViewById(R.id.guide_grid);
         channelsGrid = findViewById(R.id.channels_grid);
 
-        matchesGrid.setLayoutManager(new GridLayoutManager(this, 2));
+        matchesList.setLayoutManager(new LinearLayoutManager(this));
+        guideList.setLayoutManager(new LinearLayoutManager(this));
         channelsGrid.setLayoutManager(new GridLayoutManager(this, 4));
 
         tabMatches.setOnClickListener(new View.OnClickListener() {
             @Override
             public void onClick(View view) {
-                showTab(true);
+                showTab(TAB_MATCHES);
+            }
+        });
+        tabGuide.setOnClickListener(new View.OnClickListener() {
+            @Override
+            public void onClick(View view) {
+                showTab(TAB_GUIDE);
             }
         });
         tabChannels.setOnClickListener(new View.OnClickListener() {
             @Override
             public void onClick(View view) {
-                showTab(false);
+                showTab(TAB_CHANNELS);
             }
         });
 
-        showTab(true);
+        showTab(TAB_MATCHES);
         reload();
     }
 
@@ -81,11 +102,11 @@ public class MainActivity extends Activity {
         reload();
     }
 
-    // Mando: ATRAS en CANALES vuelve a PARTIDOS.
+    // Mando: ATRAS vuelve a PARTIDOS.
     @Override
     public void onBackPressed() {
-        if (!showingMatches) {
-            showTab(true);
+        if (tab != TAB_MATCHES) {
+            showTab(TAB_MATCHES);
             return;
         }
         super.onBackPressed();
@@ -102,17 +123,44 @@ public class MainActivity extends Activity {
     }
 
     private String withStamp(String text) {
-        return text + "  ·  " + getString(R.string.updated_at, stamp());
+        return text + "  \u00b7  " + getString(R.string.updated_at, stamp());
     }
 
-    private void showTab(boolean matchesTab) {
-        showingMatches = matchesTab;
-        matchesGrid.setVisibility(matchesTab ? View.VISIBLE : View.GONE);
-        channelsGrid.setVisibility(matchesTab ? View.GONE : View.VISIBLE);
-        tabMatches.setTextColor(getResources().getColor(matchesTab ? R.color.accent : R.color.text_muted));
-        tabChannels.setTextColor(getResources().getColor(matchesTab ? R.color.text_muted : R.color.accent));
-        status.setText(matchesTab ? matchesStatus : channelsStatus);
-        focusFirst(matchesTab ? matchesGrid : channelsGrid);
+    private int color(int id) {
+        return getResources().getColor(id);
+    }
+
+    private RecyclerView visibleList() {
+        if (tab == TAB_GUIDE) {
+            return guideList;
+        }
+        return tab == TAB_CHANNELS ? channelsGrid : matchesList;
+    }
+
+    private String statusForTab() {
+        if (tab == TAB_GUIDE) {
+            return guideStatus;
+        }
+        return tab == TAB_CHANNELS ? channelsStatus : matchesStatus;
+    }
+
+    private void showTab(int which) {
+        tab = which;
+        matchesList.setVisibility(which == TAB_MATCHES ? View.VISIBLE : View.GONE);
+        guideList.setVisibility(which == TAB_GUIDE ? View.VISIBLE : View.GONE);
+        channelsGrid.setVisibility(which == TAB_CHANNELS ? View.VISIBLE : View.GONE);
+
+        tabMatches.setTextColor(color(which == TAB_MATCHES ? R.color.accent : R.color.text_muted));
+        tabGuide.setTextColor(color(which == TAB_GUIDE ? R.color.accent : R.color.text_muted));
+        tabChannels.setTextColor(color(which == TAB_CHANNELS ? R.color.accent : R.color.text_muted));
+
+        status.setText(statusForTab());
+
+        if (which == TAB_GUIDE) {
+            loadGuide();
+        }
+
+        focusFirst(visibleList());
     }
 
     private void focusFirst(final RecyclerView grid) {
@@ -134,7 +182,7 @@ public class MainActivity extends Activity {
         if (pending <= 0) {
             loader.setVisibility(View.GONE);
         }
-        status.setText(showingMatches ? matchesStatus : channelsStatus);
+        status.setText(statusForTab());
     }
 
     private int focusedIndex(RecyclerView grid) {
@@ -167,8 +215,8 @@ public class MainActivity extends Activity {
         if (matches.isEmpty()) {
             return;
         }
-        matchesGrid.setAdapter(new MatchAdapter(matches, streams));
-        restoreFocus(matchesGrid, index);
+        matchesList.setAdapter(new MatchAdapter(matches, streams));
+        restoreFocus(matchesList, index);
     }
 
     private void loadMatches() {
@@ -198,7 +246,7 @@ public class MainActivity extends Activity {
                         if (data == null || data.isEmpty()) {
                             matchesStatus = message == null ? getString(R.string.no_matches) : getString(R.string.load_error, message);
                         } else {
-                            int index = focusedIndex(matchesGrid);
+                            int index = focusedIndex(matchesList);
                             matches.clear();
                             matches.addAll(data);
                             bindMatches(index);
@@ -239,16 +287,88 @@ public class MainActivity extends Activity {
                             channelsStatus = message == null ? getString(R.string.no_channels) : getString(R.string.load_error, message);
                         } else {
                             int index = focusedIndex(channelsGrid);
+                            channels.clear();
+                            channels.addAll(data);
                             streams.clear();
                             for (Channel channel : data) {
                                 streams.put(Names.normalize(channel.name), channel.url);
                             }
                             channelsGrid.setAdapter(new ChannelAdapter(data));
                             restoreFocus(channelsGrid, index);
-                            bindMatches(focusedIndex(matchesGrid));
+                            bindMatches(focusedIndex(matchesList));
                             channelsStatus = withStamp(getString(R.string.channel_count, data.size()));
                         }
                         finishLoading();
+                    }
+                });
+            }
+        }).start();
+    }
+
+    private void loadGuide() {
+        if (guideLoaded || guideLoading) {
+            return;
+        }
+        if (channels.isEmpty()) {
+            guideStatus = getString(R.string.guide_waiting);
+            status.setText(guideStatus);
+            return;
+        }
+
+        guideLoading = true;
+        guideStatus = getString(R.string.guide_loading);
+        status.setText(guideStatus);
+
+        new Thread(new Runnable() {
+            @Override
+            public void run() {
+                List<GuideEntry> result = new ArrayList<>();
+                String failure = null;
+                try {
+                    Map<String, List<Programme>> epg = EpgLoader.load(MainActivity.this, channels);
+                    long now = System.currentTimeMillis();
+                    for (Channel channel : channels) {
+                        List<Programme> list = epg.get(EpgLoader.key(channel.name));
+                        if (list == null || list.isEmpty()) {
+                            continue;
+                        }
+                        Programme current = null;
+                        Programme following = null;
+                        for (Programme programme : list) {
+                            if (programme.start <= now && programme.stop > now) {
+                                current = programme;
+                            }
+                            if (programme.start > now && following == null) {
+                                following = programme;
+                            }
+                        }
+                        if (current == null && following == null) {
+                            continue;
+                        }
+                        result.add(new GuideEntry(channel.name, channel.url, current, following));
+                    }
+                } catch (Exception error) {
+                    failure = error.getMessage();
+                }
+
+                final List<GuideEntry> data = result;
+                final String message = failure;
+
+                main.post(new Runnable() {
+                    @Override
+                    public void run() {
+                        guideLoading = false;
+                        if (data.isEmpty()) {
+                            guideStatus = message == null ? getString(R.string.guide_empty) : getString(R.string.guide_error, message);
+                        } else {
+                            guideLoaded = true;
+                            guide.clear();
+                            guide.addAll(data);
+                            guideList.setAdapter(new GuideAdapter(guide));
+                            guideStatus = withStamp(getString(R.string.guide_count, data.size()));
+                            focusFirst(guideList);
+                        }
+                        status.setText(statusForTab());
                     }
                 });
             }
