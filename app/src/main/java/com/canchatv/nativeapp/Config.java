@@ -3,7 +3,7 @@ package com.canchatv.nativeapp;
 public class Config {
 
     // La web sirve la lista M3U y los partidos con sus senales ya enlazadas.
-    public static final String STREAMS_URL = "https://stream-build-mate.base44.app/api/canales";
+    public static final String STREAMS_URL = "https://canchatv.base44.app/functions/m3uExport?access=ArFSXTUn_6WNdbOO-59NDPDOdOuHqKia7uP9HTqGh_8";
 
     public static final String MATCHES_URL = "https://stream-build-mate.base44.app/api/partidos";
 
