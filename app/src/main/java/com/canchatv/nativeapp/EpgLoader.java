@@ -27,7 +27,7 @@ import java.util.TimeZone;
 
 public class EpgLoader {
 
-    private static final long CACHE_TTL = 6L * 60 * 60 * 1000;
+    private static final long CACHE_TTL = 1L * 60 * 60 * 1000;
     private static final long WINDOW_BACK = 2L * 60 * 60 * 1000;
     private static final long WINDOW_AHEAD = 24L * 60 * 60 * 1000;
     private static final int MAX_PER_CHANNEL = 40;
