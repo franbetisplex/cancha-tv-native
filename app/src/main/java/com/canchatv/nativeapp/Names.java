@@ -1,7 +1,7 @@
 package com.canchatv.nativeapp;
 
 import java.text.Normalizer;
-import java.util.Map;
+import java.util.List;
 
 public class Names {
 
@@ -23,32 +23,43 @@ public class Names {
         return text.replaceAll("\\s+", " ").trim();
     }
 
-    // Busca en la lista M3U el canal que corresponde a la senal del partido.
-    public static String find(String signal, Map<String, String> streams) {
+    // Calidad alta: entre varias senales iguales se queda la ultima que la tenga.
+    private static boolean hasHd(String value) {
+        String text = normalize(value);
+        return text.contains("hd") || text.contains("uhd") || text.contains("4k");
+    }
+
+    // Devuelve la senal de la lista M3U que corresponde al partido, o null si no esta.
+    public static String find(String signal, List<Channel> channels) {
         String target = clean(signal);
-        if (target.length() < 3 || streams == null || streams.isEmpty()) {
+        if (target.length() < 3 || channels == null || channels.isEmpty()) {
             return null;
         }
 
-        String bestKey = null;
-        int bestDiff = Integer.MAX_VALUE;
+        Channel exact = null;
+        Channel partial = null;
 
-        for (String key : streams.keySet()) {
-            String candidate = clean(key);
+        for (Channel channel : channels) {
+            if (channel == null || channel.url == null || channel.url.isEmpty()) {
+                continue;
+            }
+            String candidate = clean(channel.name);
             if (candidate.length() < 3) {
                 continue;
             }
-            if (!candidate.equals(target) && !wordsInside(target, candidate) && !wordsInside(candidate, target)) {
-                continue;
-            }
-            int diff = Math.abs(candidate.length() - target.length());
-            if (diff < bestDiff) {
-                bestDiff = diff;
-                bestKey = key;
+            if (candidate.equals(target)) {
+                if (exact == null || hasHd(channel.name) || !hasHd(exact.name)) {
+                    exact = channel;
+                }
+            } else if (wordsInside(target, candidate) || wordsInside(candidate, target)) {
+                if (partial == null || hasHd(channel.name) || !hasHd(partial.name)) {
+                    partial = channel;
+                }
             }
         }
 
-        return bestKey == null ? null : streams.get(bestKey);
+        Channel found = exact != null ? exact : partial;
+        return found == null ? null : found.url;
     }
 
     private static boolean wordsInside(String inner, String outer) {
