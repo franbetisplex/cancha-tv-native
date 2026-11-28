@@ -42,6 +42,9 @@ public class MatchAdapter extends RecyclerView.Adapter<MatchAdapter.Holder> {
         holder.competition.setText(match.competition);
         holder.teams.setText(match.home + " vs " + match.away);
 
+        boolean live = match.status != null && match.status.equalsIgnoreCase("live");
+        holder.badge.setVisibility(live ? View.VISIBLE : View.GONE);
+
         if (match.homeScore != null && match.awayScore != null) {
             holder.score.setVisibility(View.VISIBLE);
             holder.score.setText(match.homeScore + " - " + match.awayScore);
@@ -120,6 +123,7 @@ public class MatchAdapter extends RecyclerView.Adapter<MatchAdapter.Holder> {
         final TextView competition;
         final TextView teams;
         final TextView score;
+        final TextView badge;
         final LinearLayout signals;
 
         Holder(View view) {
@@ -128,6 +132,7 @@ public class MatchAdapter extends RecyclerView.Adapter<MatchAdapter.Holder> {
             competition = view.findViewById(R.id.match_competition);
             teams = view.findViewById(R.id.match_teams);
             score = view.findViewById(R.id.match_score);
+            badge = view.findViewById(R.id.match_badge);
             signals = view.findViewById(R.id.match_signals);
         }
     }
