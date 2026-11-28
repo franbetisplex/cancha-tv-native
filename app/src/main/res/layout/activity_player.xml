@@ -9,7 +9,12 @@
         android:id="@+id/player_view"
         android:layout_width="match_parent"
         android:layout_height="match_parent"
-        app:use_controller="false" />
+        android:background="@android:color/black"
+        app:auto_show="true"
+        app:resize_mode="fit"
+        app:show_buffering="always"
+        app:show_timeout="6000"
+        app:use_controller="true" />
 
     <TextView
         android:id="@+id/player_title"
@@ -21,4 +26,20 @@
         android:padding="12dp"
         android:textColor="@android:color/white"
         android:textSize="16sp" />
+
+    <TextView
+        android:id="@+id/player_error"
+        android:layout_width="wrap_content"
+        android:layout_height="wrap_content"
+        android:layout_gravity="center"
+        android:background="#CC000000"
+        android:clickable="true"
+        android:focusable="true"
+        android:gravity="center"
+        android:maxWidth="640dp"
+        android:padding="24dp"
+        android:text="@string/player_error"
+        android:textColor="@color/text_primary"
+        android:textSize="18sp"
+        android:visibility="gone" />
 </FrameLayout>
