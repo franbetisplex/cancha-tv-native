@@ -6,6 +6,7 @@ import android.os.Handler;
 import android.os.Looper;
 import android.view.KeyEvent;
 import android.view.View;
+import android.view.ViewGroup;
 import android.view.ViewTreeObserver;
 import android.widget.ProgressBar;
 import android.widget.TextView;
@@ -224,15 +225,44 @@ public class MainActivity extends Activity {
     }
 
     private void focusFirst(final RecyclerView grid) {
+        focusAt(grid, 0);
+    }
+
+    // Lleva el foco al primer elemento enfocable de esa posicion: en los partidos,
+    // el primer boton de senal (las cabeceras de competicion no cogen el foco).
+    private void focusAt(final RecyclerView grid, final int position) {
         grid.post(new Runnable() {
             @Override
             public void run() {
-                RecyclerView.ViewHolder holder = grid.findViewHolderForAdapterPosition(0);
-                if (holder != null) {
-                    holder.itemView.requestFocus();
+                RecyclerView.ViewHolder holder = grid.findViewHolderForAdapterPosition(position);
+                if (holder != null && focusInside(holder.itemView)) {
+                    return;
+                }
+                for (int i = 0; i < grid.getChildCount(); i++) {
+                    if (focusInside(grid.getChildAt(i))) {
+                        return;
+                    }
                 }
             }
         });
+    }
+
+    private boolean focusInside(View view) {
+        if (view.getVisibility() != View.VISIBLE) {
+            return false;
+        }
+        if (view.isFocusable() && view.requestFocus()) {
+            return true;
+        }
+        if (view instanceof ViewGroup) {
+            ViewGroup group = (ViewGroup) view;
+            for (int i = 0; i < group.getChildCount(); i++) {
+                if (focusInside(group.getChildAt(i))) {
+                    return true;
+                }
+            }
+        }
+        return false;
     }
 
     private void finishLoading() {
@@ -258,17 +288,7 @@ public class MainActivity extends Activity {
         if (target < 0) {
             return;
         }
-        grid.post(new Runnable() {
-            @Override
-            public void run() {
-                RecyclerView.ViewHolder holder = grid.findViewHolderForAdapterPosition(target);
-                if (holder != null) {
-                    holder.itemView.requestFocus();
-                } else {
-                    focusFirst(grid);
-                }
-            }
-        });
+        focusAt(grid, target);
     }
 
     // Posicion del elemento de la lista al que pertenece una vista enfocada.
