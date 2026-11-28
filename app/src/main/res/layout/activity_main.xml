@@ -84,16 +84,17 @@
             android:layout_marginTop="20dp"
             android:layout_weight="1">
 
-            <androidx.recyclerview.widget.RecyclerView
+            <com.canchatv.nativeapp.TvRecyclerView
                 android:id="@+id/matches_grid"
                 android:layout_width="match_parent"
                 android:layout_height="match_parent"
                 android:clipToPadding="false"
                 android:focusable="false"
                 android:overScrollMode="never"
+                android:paddingTop="8dp"
                 android:paddingBottom="24dp" />
 
-            <androidx.recyclerview.widget.RecyclerView
+            <com.canchatv.nativeapp.TvRecyclerView
                 android:id="@+id/guide_grid"
                 android:layout_width="match_parent"
                 android:layout_height="match_parent"
@@ -103,7 +104,7 @@
                 android:paddingBottom="24dp"
                 android:visibility="gone" />
 
-            <androidx.recyclerview.widget.RecyclerView
+            <com.canchatv.nativeapp.TvRecyclerView
                 android:id="@+id/channels_grid"
                 android:layout_width="match_parent"
                 android:layout_height="match_parent"
