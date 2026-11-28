@@ -41,6 +41,10 @@ public class MainActivity extends Activity {
     private final List<GuideEntry> guide = new ArrayList<>();
     private final Map<String, String> streams = new HashMap<>();
 
+    private MatchAdapter matchesAdapter;
+    private ChannelAdapter channelsAdapter;
+    private GuideAdapter guideAdapter;
+
     private int tab = TAB_MATCHES;
     private boolean firstRun = true;
     private int pending = 2;
@@ -67,6 +71,18 @@ public class MainActivity extends Activity {
         matchesList.setLayoutManager(new LinearLayoutManager(this));
         guideList.setLayoutManager(new LinearLayoutManager(this));
         channelsGrid.setLayoutManager(new GridLayoutManager(this, 4));
+
+        // Sin animaciones al refrescar: la lista no parpadea ni pierde el foco.
+        matchesList.setItemAnimator(null);
+        guideList.setItemAnimator(null);
+        channelsGrid.setItemAnimator(null);
+
+        matchesAdapter = new MatchAdapter(matches, streams);
+        channelsAdapter = new ChannelAdapter(channels);
+        guideAdapter = new GuideAdapter(guide);
+        matchesList.setAdapter(matchesAdapter);
+        channelsGrid.setAdapter(channelsAdapter);
+        guideList.setAdapter(guideAdapter);
 
         tabMatches.setOnClickListener(new View.OnClickListener() {
             @Override
@@ -173,8 +189,6 @@ public class MainActivity extends Activity {
                 RecyclerView.ViewHolder holder = grid.findViewHolderForAdapterPosition(0);
                 if (holder != null) {
                     holder.itemView.requestFocus();
-                } else {
-                    grid.requestFocus();
                 }
             }
         });
@@ -205,20 +219,18 @@ public class MainActivity extends Activity {
         grid.post(new Runnable() {
             @Override
             public void run() {
-                grid.scrollToPosition(index);
                 RecyclerView.ViewHolder holder = grid.findViewHolderForAdapterPosition(index);
                 if (holder != null) {
                     holder.itemView.requestFocus();
+                } else {
+                    focusFirst(grid);
                 }
             }
         });
     }
 
     private void bindMatches(int index) {
-        if (matches.isEmpty()) {
-            return;
-        }
-        matchesList.setAdapter(new MatchAdapter(matches, streams));
+        matchesAdapter.notifyDataSetChanged();
         restoreFocus(matchesList, index);
     }
 
@@ -296,7 +308,7 @@ public class MainActivity extends Activity {
                             for (Channel channel : data) {
                                 streams.put(Names.normalize(channel.name), channel.url);
                             }
-                            channelsGrid.setAdapter(new ChannelAdapter(data));
+                            channelsAdapter.notifyDataSetChanged();
                             restoreFocus(channelsGrid, index);
                             bindMatches(focusedIndex(matchesList));
                             if (tab == TAB_GUIDE) {
@@ -367,12 +379,17 @@ public class MainActivity extends Activity {
                         if (data.isEmpty()) {
                             guideStatus = message == null ? getString(R.string.guide_empty) : getString(R.string.guide_error, message);
                         } else {
+                            int index = focusedIndex(guideList);
                             guideLoaded = true;
                             guide.clear();
                             guide.addAll(data);
-                            guideList.setAdapter(new GuideAdapter(guide));
+                            guideAdapter.notifyDataSetChanged();
                             guideStatus = withStamp(getString(R.string.guide_count, data.size()));
-                            focusFirst(guideList);
+                            if (index >= 0) {
+                                restoreFocus(guideList, index);
+                            } else {
+                                focusFirst(guideList);
+                            }
                         }
                         status.setText(statusForTab());
                     }
