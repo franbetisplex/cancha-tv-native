@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">Cancha TV</string>
+    <string name="loading_channels">Cargando canales…</string>
+    <string name="channel_count">%1$d canales</string>
+    <string name="no_channels">La lista no tiene canales.</string>
+    <string name="no_source">Falta la dirección de la lista M3U.</string>
+    <string name="load_error">No se pudo cargar la lista: %1$s</string>
+</resources>
