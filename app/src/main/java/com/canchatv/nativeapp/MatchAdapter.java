@@ -18,7 +18,9 @@ import androidx.recyclerview.widget.RecyclerView;
 import com.bumptech.glide.Glide;
 
 import java.util.ArrayList;
+import java.util.HashMap;
 import java.util.List;
+import java.util.Map;
 
 public class MatchAdapter extends RecyclerView.Adapter<RecyclerView.ViewHolder> {
 
@@ -27,6 +29,8 @@ public class MatchAdapter extends RecyclerView.Adapter<RecyclerView.ViewHolder> 
 
     private final List<Channel> channels;
     private final List<Object> rows = new ArrayList<>();
+    // Senales ya cruzadas con la lista M3U: no se recalculan en cada movimiento del mando.
+    private final Map<String, List<Channel>> signalCache = new HashMap<>();
 
     public MatchAdapter(List<Channel> channels) {
         this.channels = channels;
@@ -35,6 +39,7 @@ public class MatchAdapter extends RecyclerView.Adapter<RecyclerView.ViewHolder> 
     // Los partidos van agrupados por competicion, como en la web.
     public void setMatches(List<Match> matches) {
         rows.clear();
+        signalCache.clear();
         String section = "";
         for (Match match : matches) {
             if (!match.competition.equals(section)) {
@@ -86,25 +91,58 @@ public class MatchAdapter extends RecyclerView.Adapter<RecyclerView.ViewHolder> 
         paintCrest(context, holder.homeCrest, match.home);
         paintCrest(context, holder.awayCrest, match.away);
 
-        holder.signals.removeAllViews();
+        bindSignals(context, holder.signals, signalsFor(match));
+    }
 
-        List<String> used = new ArrayList<>();
-        for (TvChannel channel : match.channels) {
-            Channel resolved = resolve(channel);
-            if (resolved == null || used.contains(resolved.url)) {
-                continue;
-            }
-            used.add(resolved.url);
-            holder.signals.addView(signalButton(context, resolved));
-        }
-
-        if (used.isEmpty()) {
+    private void bindSignals(Context context, LinearLayout box, List<Channel> list) {
+        if (list.isEmpty()) {
+            box.removeAllViews();
             TextView empty = new TextView(context);
             empty.setText(R.string.no_signal);
             empty.setTextColor(context.getResources().getColor(R.color.text_muted));
             empty.setTextSize(14);
-            holder.signals.addView(empty);
+            box.addView(empty);
+            return;
         }
+
+        // Se reaprovechan los botones que ya existen en la fila.
+        for (int index = 0; index < list.size(); index++) {
+            TextView button;
+            if (index < box.getChildCount() && box.getChildAt(index).getTag() instanceof Channel) {
+                button = (TextView) box.getChildAt(index);
+            } else {
+                if (index < box.getChildCount()) {
+                    box.removeViewAt(index);
+                }
+                button = createSignalButton(context);
+                box.addView(button, index);
+            }
+            bindSignalButton(button, list.get(index));
+        }
+        while (box.getChildCount() > list.size()) {
+            box.removeViewAt(box.getChildCount() - 1);
+        }
+    }
+
+    private List<Channel> signalsFor(Match match) {
+        String key = match.home.name + "|" + match.away.name + "|" + match.time;
+        List<Channel> cached = signalCache.get(key);
+        if (cached != null) {
+            return cached;
+        }
+
+        List<Channel> resolved = new ArrayList<>();
+        List<String> used = new ArrayList<>();
+        for (TvChannel channel : match.channels) {
+            Channel found = resolve(channel);
+            if (found == null || used.contains(found.url)) {
+                continue;
+            }
+            used.add(found.url);
+            resolved.add(found);
+        }
+        signalCache.put(key, resolved);
+        return resolved;
     }
 
     // Canal de la lista M3U que corresponde a la senal del partido.
@@ -130,9 +168,8 @@ public class MatchAdapter extends RecyclerView.Adapter<RecyclerView.ViewHolder> 
         return found;
     }
 
-    private TextView signalButton(Context context, final Channel channel) {
+    private TextView createSignalButton(Context context) {
         TextView button = new TextView(context);
-        button.setText("\u25b6  " + channel.name);
         button.setTextSize(14);
         button.setTypeface(Typeface.DEFAULT_BOLD);
         button.setGravity(Gravity.CENTER);
@@ -152,6 +189,11 @@ public class MatchAdapter extends RecyclerView.Adapter<RecyclerView.ViewHolder> 
         button.setOnClickListener(new View.OnClickListener() {
             @Override
             public void onClick(View view) {
+                Object tag = view.getTag();
+                if (!(tag instanceof Channel)) {
+                    return;
+                }
+                Channel channel = (Channel) tag;
                 Intent intent = new Intent(view.getContext(), PlayerActivity.class);
                 intent.putExtra(PlayerActivity.EXTRA_NAME, channel.name);
                 intent.putExtra(PlayerActivity.EXTRA_URL, channel.url);
@@ -161,13 +203,22 @@ public class MatchAdapter extends RecyclerView.Adapter<RecyclerView.ViewHolder> 
         return button;
     }
 
+    private void bindSignalButton(TextView button, Channel channel) {
+        button.setTag(channel);
+        button.setText("\u25b6  " + channel.name);
+    }
+
     private void paintCrest(Context context, final ImageView view, Team team) {
         final String tag = team.logo;
         view.setTag(tag);
         view.setBackground(crestCircle(context.getResources().getColor(R.color.card_focused)));
 
         if (team.hasLogo()) {
-            Glide.with(context).load(team.logo).into(view);
+            Glide.with(context)
+                    .load(team.logo)
+                    .dontAnimate()
+                    .transform(new CrestTransform())
+                    .into(view);
         } else {
             view.setImageDrawable(null);
         }
