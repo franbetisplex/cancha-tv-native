@@ -52,7 +52,7 @@ jobs:
           cp app/build/outputs/apk/release/app-release.apk "app/build/outputs/apk/release/cancha-tv-native-v$VERSION.apk"
 
       - name: Publicar APK
-        uses: actions/gh-release@v2
+        uses: softprops/action-gh-release@v2
         with:
           tag_name: apk
           name: APK firmado
