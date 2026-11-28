@@ -5,6 +5,7 @@ import android.content.Intent;
 import android.graphics.Typeface;
 import android.graphics.drawable.GradientDrawable;
 import android.view.Gravity;
+import android.view.KeyEvent;
 import android.view.LayoutInflater;
 import android.view.View;
 import android.view.ViewGroup;
@@ -186,6 +187,21 @@ public class MatchAdapter extends RecyclerView.Adapter<RecyclerView.ViewHolder> 
         button.setFocusable(true);
         button.setFocusableInTouchMode(true);
         button.setClickable(true);
+        button.setOnKeyListener(new View.OnKeyListener() {
+            @Override
+            public boolean onKey(View view, int keyCode, KeyEvent event) {
+                if (event.getAction() != KeyEvent.ACTION_DOWN) {
+                    return false;
+                }
+                if (keyCode == KeyEvent.KEYCODE_DPAD_DOWN) {
+                    return moveRow(view, 1);
+                }
+                if (keyCode == KeyEvent.KEYCODE_DPAD_UP) {
+                    return moveRow(view, -1);
+                }
+                return false;
+            }
+        });
         button.setOnClickListener(new View.OnClickListener() {
             @Override
             public void onClick(View view) {
@@ -201,6 +217,57 @@ public class MatchAdapter extends RecyclerView.Adapter<RecyclerView.ViewHolder> 
             }
         });
         return button;
+    }
+
+    // Arriba/abajo salta a la fila siguiente sin perder el boton en el que estabas.
+    private boolean moveRow(View button, int direction) {
+        if (!(button.getParent() instanceof LinearLayout)) {
+            return false;
+        }
+        final LinearLayout box = (LinearLayout) button.getParent();
+        View row = button;
+        while (row.getParent() instanceof View && !(row.getParent() instanceof RecyclerView)) {
+            row = (View) row.getParent();
+        }
+        if (!(row.getParent() instanceof RecyclerView)) {
+            return false;
+        }
+        final RecyclerView list = (RecyclerView) row.getParent();
+        int position = list.getChildAdapterPosition(row);
+        if (position < 0) {
+            return false;
+        }
+
+        int target = position + direction;
+        while (target >= 0 && target < rows.size() && !(rows.get(target) instanceof Match)) {
+            target += direction;
+        }
+        if (target < 0 || target >= rows.size()) {
+            return false;
+        }
+
+        final int wanted = target;
+        final int index = box.indexOfChild(button);
+        list.scrollToPosition(wanted);
+        list.post(new Runnable() {
+            @Override
+            public void run() {
+                RecyclerView.ViewHolder holder = list.findViewHolderForAdapterPosition(wanted);
+                if (holder == null) {
+                    return;
+                }
+                View signals = holder.itemView.findViewById(R.id.match_signals);
+                if (!(signals instanceof LinearLayout)) {
+                    return;
+                }
+                LinearLayout group = (LinearLayout) signals;
+                if (group.getChildCount() == 0) {
+                    return;
+                }
+                group.getChildAt(Math.min(index, group.getChildCount() - 1)).requestFocus();
+            }
+        });
+        return true;
     }
 
     private void bindSignalButton(TextView button, Channel channel) {
