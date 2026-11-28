@@ -13,17 +13,17 @@ import android.widget.TextView;
 import androidx.annotation.NonNull;
 import androidx.recyclerview.widget.RecyclerView;
 
+import java.util.ArrayList;
 import java.util.List;
-import java.util.Map;
 
 public class MatchAdapter extends RecyclerView.Adapter<MatchAdapter.Holder> {
 
     private final List<Match> matches;
-    private final Map<String, String> streams;
+    private final List<Channel> channels;
 
-    public MatchAdapter(List<Match> matches, Map<String, String> streams) {
+    public MatchAdapter(List<Match> matches, List<Channel> channels) {
         this.matches = matches;
-        this.streams = streams;
+        this.channels = channels;
     }
 
     @NonNull
@@ -54,22 +54,18 @@ public class MatchAdapter extends RecyclerView.Adapter<MatchAdapter.Holder> {
 
         holder.signals.removeAllViews();
 
-        if (match.signals.isEmpty()) {
-            TextView empty = new TextView(context);
-            empty.setText(R.string.no_signal);
-            empty.setTextColor(context.getResources().getColor(R.color.text_muted));
-            empty.setTextSize(14);
-            holder.signals.addView(empty);
-            return;
-        }
+        // Solo se muestran las senales que existen en la lista M3U.
+        List<String> used = new ArrayList<>();
 
         for (int i = 0; i < match.signals.size(); i += 1) {
             Signal signal = match.signals.get(i);
+            final String stream = Names.find(signal.name, channels);
+            if (stream == null || used.contains(stream)) {
+                continue;
+            }
+            used.add(stream);
+
             final String name = signal.name;
-            final String found = Names.find(signal.name, streams);
-            final String stream = found != null
-                    ? found
-                    : (signal.url != null && !signal.url.isEmpty() ? signal.url : null);
 
             TextView button = new TextView(context);
             button.setText("\u25b6  " + signal.name);
@@ -84,29 +80,30 @@ public class MatchAdapter extends RecyclerView.Adapter<MatchAdapter.Holder> {
             button.setLayoutParams(params);
             button.setPadding(dp(context, 16), 0, dp(context, 16), 0);
 
-            if (stream == null) {
-                button.setTextColor(context.getResources().getColor(R.color.text_muted));
-                button.setBackgroundResource(R.drawable.card_background);
-                button.setFocusable(false);
-                button.setClickable(false);
-            } else {
-                button.setTextColor(context.getResources().getColor(R.color.text_primary));
-                button.setBackgroundResource(R.drawable.signal_background);
-                button.setFocusable(true);
-                button.setFocusableInTouchMode(true);
-                button.setClickable(true);
-                button.setOnClickListener(new View.OnClickListener() {
-                    @Override
-                    public void onClick(View clicked) {
-                        Intent intent = new Intent(clicked.getContext(), PlayerActivity.class);
-                        intent.putExtra(PlayerActivity.EXTRA_NAME, name);
-                        intent.putExtra(PlayerActivity.EXTRA_URL, stream);
-                        clicked.getContext().startActivity(intent);
-                    }
-                });
-            }
+            button.setTextColor(context.getResources().getColor(R.color.text_primary));
+            button.setBackgroundResource(R.drawable.signal_background);
+            button.setFocusable(true);
+            button.setFocusableInTouchMode(true);
+            button.setClickable(true);
+            button.setOnClickListener(new View.OnClickListener() {
+                @Override
+                public void onClick(View clicked) {
+                    Intent intent = new Intent(clicked.getContext(), PlayerActivity.class);
+                    intent.putExtra(PlayerActivity.EXTRA_NAME, name);
+                    intent.putExtra(PlayerActivity.EXTRA_URL, stream);
+                    clicked.getContext().startActivity(intent);
+                }
+            });
 
             holder.signals.addView(button);
+        }
+
+        if (used.isEmpty()) {
+            TextView empty = new TextView(context);
+            empty.setText(R.string.no_signal);
+            empty.setTextColor(context.getResources().getColor(R.color.text_muted));
+            empty.setTextSize(14);
+            holder.signals.addView(empty);
         }
     }
 
