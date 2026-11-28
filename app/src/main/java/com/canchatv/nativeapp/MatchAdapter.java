@@ -66,9 +66,10 @@ public class MatchAdapter extends RecyclerView.Adapter<MatchAdapter.Holder> {
         for (int i = 0; i < match.signals.size(); i += 1) {
             Signal signal = match.signals.get(i);
             final String name = signal.name;
-            final String stream = signal.url != null && !signal.url.isEmpty()
-                    ? signal.url
-                    : Names.find(signal.name, streams);
+            final String found = Names.find(signal.name, streams);
+            final String stream = found != null
+                    ? found
+                    : (signal.url != null && !signal.url.isEmpty() ? signal.url : null);
 
             TextView button = new TextView(context);
             button.setText("\u25b6  " + signal.name);
