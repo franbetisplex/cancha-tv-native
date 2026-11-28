@@ -7,5 +7,8 @@ public class Config {
 
     public static final String MATCHES_URL = "https://stream-build-mate.base44.app/api/partidos";
 
+    // Guia de programacion (XMLTV) del proveedor.
+    public static final String EPG_URL = "http://fr3d0m.tebasya.work:8080/xmltv.php?username=diegocamposvigo&password=YusEscRlNy";
+
     public static final String USER_AGENT = "CanchaTV/1.0";
 }
