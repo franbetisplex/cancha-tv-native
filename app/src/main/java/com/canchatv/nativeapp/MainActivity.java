@@ -15,6 +15,7 @@ import androidx.recyclerview.widget.RecyclerView;
 import java.text.SimpleDateFormat;
 import java.util.ArrayList;
 import java.util.Date;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
@@ -38,6 +39,8 @@ public class MainActivity extends Activity {
     private final List<Match> matches = new ArrayList<>();
     private final List<Channel> channels = new ArrayList<>();
     private final List<GuideEntry> guide = new ArrayList<>();
+    // Canal -> programa que esta echando ahora (se rellena con la guia).
+    private final Map<String, String> nowTitles = new LinkedHashMap<>();
 
     private MatchAdapter matchesAdapter;
     private ChannelAdapter channelsAdapter;
@@ -76,7 +79,7 @@ public class MainActivity extends Activity {
         channelsGrid.setItemAnimator(null);
 
         matchesAdapter = new MatchAdapter(matches, channels);
-        channelsAdapter = new ChannelAdapter(channels);
+        channelsAdapter = new ChannelAdapter(channels, nowTitles);
         guideAdapter = new GuideAdapter(guide);
         matchesList.setAdapter(matchesAdapter);
         channelsGrid.setAdapter(channelsAdapter);
@@ -173,7 +176,7 @@ public class MainActivity extends Activity {
 
         status.setText(statusForTab());
 
-        if (which == TAB_GUIDE) {
+        if (which == TAB_GUIDE || which == TAB_CHANNELS) {
             loadGuide();
         }
 
@@ -323,13 +326,13 @@ public class MainActivity extends Activity {
         }
         if (channels.isEmpty()) {
             guideStatus = getString(R.string.guide_waiting);
-            status.setText(guideStatus);
+            status.setText(statusForTab());
             return;
         }
 
         guideLoading = true;
         guideStatus = getString(R.string.guide_loading);
-        status.setText(guideStatus);
+        status.setText(statusForTab());
 
         new Thread(new Runnable() {
             @Override
@@ -378,6 +381,13 @@ public class MainActivity extends Activity {
                             guide.clear();
                             guide.addAll(data);
                             guideAdapter.notifyDataSetChanged();
+                            nowTitles.clear();
+                            for (GuideEntry entry : data) {
+                                if (entry.now != null) {
+                                    nowTitles.put(EpgLoader.key(entry.channel), entry.now.title);
+                                }
+                            }
+                            channelsAdapter.notifyDataSetChanged();
                             guideStatus = withStamp(getString(R.string.guide_count, data.size()));
                             if (index >= 0) {
                                 restoreFocus(guideList, index);
