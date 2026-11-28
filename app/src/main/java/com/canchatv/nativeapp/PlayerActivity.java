@@ -5,38 +5,33 @@ import android.os.Bundle;
 import android.os.Handler;
 import android.os.Looper;
 import android.view.KeyEvent;
+import android.view.SurfaceHolder;
+import android.view.SurfaceView;
 import android.view.View;
 import android.view.WindowManager;
 import android.widget.TextView;
 
-import androidx.annotation.NonNull;
-import androidx.media3.common.MediaItem;
-import androidx.media3.common.PlaybackException;
-import androidx.media3.common.Player;
-import androidx.media3.datasource.DefaultHttpDataSource;
-import androidx.media3.exoplayer.ExoPlayer;
-import androidx.media3.exoplayer.hls.HlsMediaSource;
-import androidx.media3.exoplayer.source.MediaSource;
-import androidx.media3.exoplayer.source.ProgressiveMediaSource;
-import androidx.media3.ui.PlayerView;
+import is.xyz.mpv.MPV;
 
-public class PlayerActivity extends Activity implements Player.Listener {
+public class PlayerActivity extends Activity implements SurfaceHolder.Callback {
 
     public static final String EXTRA_NAME = "channel_name";
     public static final String EXTRA_URL = "channel_url";
 
-    private ExoPlayer player;
-    private PlayerView view;
+    private MPV mpv;
+    private SurfaceView surface;
     private TextView title;
-    private TextView error;
-    private MediaSource source;
+    private TextView hint;
+    private String address;
+    private boolean attached = false;
 
     private final Handler main = new Handler(Looper.getMainLooper());
 
-    private final Runnable hideTitle = new Runnable() {
+    private final Runnable hideOverlay = new Runnable() {
         @Override
         public void run() {
             title.setVisibility(View.GONE);
+            hint.setVisibility(View.GONE);
         }
     };
 
@@ -47,101 +42,120 @@ public class PlayerActivity extends Activity implements Player.Listener {
         setContentView(R.layout.activity_player);
 
         String name = getIntent().getStringExtra(EXTRA_NAME);
-        String address = getIntent().getStringExtra(EXTRA_URL);
+        address = getIntent().getStringExtra(EXTRA_URL);
 
         title = findViewById(R.id.player_title);
         title.setText(name == null ? "" : name);
-        error = findViewById(R.id.player_error);
+        hint = findViewById(R.id.player_hint);
 
-        view = findViewById(R.id.player_view);
-        player = new ExoPlayer.Builder(this).build();
-        player.addListener(this);
-        view.setPlayer(player);
-        view.requestFocus();
+        surface = findViewById(R.id.player_surface);
+        surface.getHolder().addCallback(this);
 
+        mpv = new MPV();
+        mpv.create(getApplicationContext());
+        mpv.setOptionString("vo", "gpu");
+        mpv.setOptionString("gpu-context", "android");
+        mpv.setOptionString("hwdec", "auto-safe");
+        mpv.setOptionString("keep-open", "no");
+        mpv.setOptionString("user-agent", Config.USER_AGENT);
+        mpv.setOptionString("network-timeout", "10");
+        mpv.init();
+
+        hideOverlaySoon();
+    }
+
+    @Override
+    public void surfaceCreated(SurfaceHolder holder) {
+        if (mpv == null) {
+            return;
+        }
+        mpv.attachSurface(holder.getSurface());
+        attached = true;
+        load();
+    }
+
+    @Override
+    public void surfaceChanged(SurfaceHolder holder, int format, int width, int height) {
+        if (mpv == null) {
+            return;
+        }
+        mpv.setPropertyString("android-surface-size", width + "x" + height);
+    }
+
+    @Override
+    public void surfaceDestroyed(SurfaceHolder holder) {
+        if (mpv == null) {
+            return;
+        }
+        mpv.detachSurface();
+        attached = false;
+    }
+
+    private void load() {
         if (address == null || address.isEmpty()) {
-            showError();
             return;
         }
-
-        DefaultHttpDataSource.Factory http = new DefaultHttpDataSource.Factory()
-                .setUserAgent(Config.USER_AGENT)
-                .setAllowCrossProtocolRedirects(true);
-
-        if (address.contains(".m3u8")) {
-            source = new HlsMediaSource.Factory(http).createMediaSource(MediaItem.fromUri(address));
-        } else {
-            source = new ProgressiveMediaSource.Factory(http).createMediaSource(MediaItem.fromUri(address));
-        }
-
-        start();
-        hideTitleSoon();
+        mpv.command("loadfile", address);
+        mpv.setPropertyBoolean("pause", false);
     }
 
-    private void start() {
-        if (player == null || source == null) {
-            return;
-        }
-        error.setVisibility(View.GONE);
-        view.requestFocus();
-        player.setMediaSource(source);
-        player.setPlayWhenReady(true);
-        player.prepare();
+    private void hideOverlaySoon() {
+        main.removeCallbacks(hideOverlay);
+        main.postDelayed(hideOverlay, 8000);
     }
 
-    private void showError() {
-        error.setVisibility(View.VISIBLE);
-        error.requestFocus();
+    private void showOverlay() {
+        title.setVisibility(View.VISIBLE);
+        hint.setVisibility(View.VISIBLE);
+        hideOverlaySoon();
     }
 
-    private void hideTitleSoon() {
-        main.removeCallbacks(hideTitle);
-        main.postDelayed(hideTitle, 8000);
-    }
-
-    // Mando: OK reintenta cuando falla la senal y PLAY/PAUSA pausa la emision.
+    // Mando: OK pausa, izquierda/derecha 10 segundos, arriba/abajo volumen.
     @Override
     public boolean onKeyDown(int keyCode, KeyEvent event) {
-        if (error.getVisibility() == View.VISIBLE
-                && (keyCode == KeyEvent.KEYCODE_DPAD_CENTER
-                || keyCode == KeyEvent.KEYCODE_ENTER
-                || keyCode == KeyEvent.KEYCODE_NUMPAD_ENTER)) {
-            start();
-            return true;
+        if (mpv == null) {
+            return super.onKeyDown(keyCode, event);
         }
-        if (keyCode == KeyEvent.KEYCODE_MEDIA_PLAY_PAUSE) {
-            togglePlay();
-            return true;
+        switch (keyCode) {
+            case KeyEvent.KEYCODE_DPAD_CENTER:
+            case KeyEvent.KEYCODE_ENTER:
+            case KeyEvent.KEYCODE_NUMPAD_ENTER:
+            case KeyEvent.KEYCODE_MEDIA_PLAY_PAUSE:
+                mpv.command("cycle", "pause");
+                showOverlay();
+                return true;
+            case KeyEvent.KEYCODE_DPAD_LEFT:
+                mpv.command("seek", "-10", "relative");
+                showOverlay();
+                return true;
+            case KeyEvent.KEYCODE_DPAD_RIGHT:
+                mpv.command("seek", "10", "relative");
+                showOverlay();
+                return true;
+            case KeyEvent.KEYCODE_DPAD_UP:
+                mpv.command("add", "volume", "5");
+                showOverlay();
+                return true;
+            case KeyEvent.KEYCODE_DPAD_DOWN:
+                mpv.command("add", "volume", "-5");
+                showOverlay();
+                return true;
+            default:
+                return super.onKeyDown(keyCode, event);
         }
-        return super.onKeyDown(keyCode, event);
-    }
-
-    private void togglePlay() {
-        if (player == null) {
-            return;
-        }
-        if (player.isPlaying()) {
-            player.pause();
-        } else {
-            player.play();
-        }
-    }
-
-    @Override
-    public void onPlayerError(@NonNull PlaybackException failure) {
-        showError();
     }
 
     @Override
     protected void onStop() {
         super.onStop();
-        main.removeCallbacks(hideTitle);
-        if (view != null) {
-            view.setPlayer(null);
-        }
-        if (player != null) {
-            player.release();
-            player = null;
+        main.removeCallbacks(hideOverlay);
+        if (mpv != null) {
+            if (attached) {
+                mpv.detachSurface();
+                attached = false;
+            }
+            mpv.destroy();
+            mpv = null;
         }
     }
 }
