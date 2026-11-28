@@ -4,7 +4,9 @@ import android.app.Activity;
 import android.os.Bundle;
 import android.os.Handler;
 import android.os.Looper;
+import android.view.KeyEvent;
 import android.view.View;
+import android.view.ViewTreeObserver;
 import android.widget.ProgressBar;
 import android.widget.TextView;
 
@@ -54,6 +56,8 @@ public class MainActivity extends Activity {
     private String channelsStatus = "";
     private boolean guideLoading = false;
     private boolean guideLoaded = false;
+    private long lastLoad = 0;
+    private int lastIndex = 0;
 
     @Override
     protected void onCreate(Bundle savedInstanceState) {
@@ -84,6 +88,37 @@ public class MainActivity extends Activity {
         matchesList.setAdapter(matchesAdapter);
         channelsGrid.setAdapter(channelsAdapter);
         guideList.setAdapter(guideAdapter);
+
+        matchesList.setItemViewCacheSize(24);
+        guideList.setItemViewCacheSize(24);
+        channelsGrid.setItemViewCacheSize(24);
+
+        // Se recuerda donde esta el foco para no perderlo cuando llegan los datos.
+        getWindow().getDecorView().getViewTreeObserver().addOnGlobalFocusChangeListener(
+                new ViewTreeObserver.OnGlobalFocusChangeListener() {
+                    @Override
+                    public void onGlobalFocusChanged(View oldFocus, View newFocus) {
+                        int index = indexOf(visibleList(), newFocus);
+                        if (index >= 0) {
+                            lastIndex = index;
+                        }
+                    }
+                });
+
+        // Con el mando: ABAJO desde las pestanas entra directamente en la lista.
+        View.OnKeyListener downIntoList = new View.OnKeyListener() {
+            @Override
+            public boolean onKey(View view, int keyCode, KeyEvent event) {
+                if (event.getAction() == KeyEvent.ACTION_DOWN && keyCode == KeyEvent.KEYCODE_DPAD_DOWN) {
+                    focusFirst(visibleList());
+                    return true;
+                }
+                return false;
+            }
+        };
+        tabMatches.setOnKeyListener(downIntoList);
+        tabGuide.setOnKeyListener(downIntoList);
+        tabChannels.setOnKeyListener(downIntoList);
 
         tabMatches.setOnClickListener(new View.OnClickListener() {
             @Override
@@ -116,6 +151,10 @@ public class MainActivity extends Activity {
             firstRun = false;
             return;
         }
+        // Si los datos son recientes no se vuelve a pedir todo: evita tirones al volver.
+        if (System.currentTimeMillis() - lastLoad < 60000) {
+            return;
+        }
         reload();
     }
 
@@ -130,6 +169,7 @@ public class MainActivity extends Activity {
     }
 
     private void reload() {
+        lastLoad = System.currentTimeMillis();
         pending = 2;
         // Al entrar se vuelve a pedir todo: partidos, canales y guia.
         guideLoaded = false;
@@ -214,13 +254,14 @@ public class MainActivity extends Activity {
 
     // Al actualizar se mantiene el foco donde estaba.
     private void restoreFocus(final RecyclerView grid, final int index) {
-        if (index < 0) {
+        final int target = index < 0 ? lastIndex : index;
+        if (target < 0) {
             return;
         }
         grid.post(new Runnable() {
             @Override
             public void run() {
-                RecyclerView.ViewHolder holder = grid.findViewHolderForAdapterPosition(index);
+                RecyclerView.ViewHolder holder = grid.findViewHolderForAdapterPosition(target);
                 if (holder != null) {
                     holder.itemView.requestFocus();
                 } else {
@@ -230,9 +271,20 @@ public class MainActivity extends Activity {
         });
     }
 
-    private void bindMatches(int index) {
-        matchesAdapter.setMatches(matches);
-        restoreFocus(matchesList, index);
+    // Posicion del elemento de la lista al que pertenece una vista enfocada.
+    private int indexOf(RecyclerView grid, View view) {
+        if (grid == null || view == null) {
+            return -1;
+        }
+        View current = view;
+        while (current != null) {
+            if (current.getParent() == grid) {
+                RecyclerView.ViewHolder holder = grid.getChildViewHolder(current);
+                return holder == null ? -1 : holder.getAdapterPosition();
+            }
+            current = current.getParent() instanceof View ? (View) current.getParent() : null;
+        }
+        return -1;
     }
 
     private void loadMatches() {
@@ -265,7 +317,10 @@ public class MainActivity extends Activity {
                             int index = focusedIndex(matchesList);
                             matches.clear();
                             matches.addAll(data);
-                            bindMatches(index);
+                            matchesAdapter.setMatches(matches);
+                            if (index >= 0) {
+                                restoreFocus(matchesList, index);
+                            }
                             matchesStatus = withStamp(getString(R.string.match_count, data.size()));
                         }
                         finishLoading();
@@ -303,11 +358,17 @@ public class MainActivity extends Activity {
                             channelsStatus = message == null ? getString(R.string.no_channels) : getString(R.string.load_error, message);
                         } else {
                             int index = focusedIndex(channelsGrid);
+                            int matchIndex = focusedIndex(matchesList);
                             channels.clear();
                             channels.addAll(data);
                             channelsAdapter.notifyDataSetChanged();
-                            restoreFocus(channelsGrid, index);
-                            bindMatches(focusedIndex(matchesList));
+                            if (index >= 0) {
+                                restoreFocus(channelsGrid, index);
+                            }
+                            matchesAdapter.setMatches(matches);
+                            if (matchIndex >= 0) {
+                                restoreFocus(matchesList, matchIndex);
+                            }
                             if (tab == TAB_GUIDE) {
                                 loadGuide();
                             }
@@ -391,7 +452,7 @@ public class MainActivity extends Activity {
                             guideStatus = withStamp(getString(R.string.guide_count, data.size()));
                             if (index >= 0) {
                                 restoreFocus(guideList, index);
-                            } else {
+                            } else if (tab == TAB_GUIDE) {
                                 focusFirst(guideList);
                             }
                         }
