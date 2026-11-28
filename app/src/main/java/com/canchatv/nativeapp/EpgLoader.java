@@ -71,7 +71,6 @@ public class EpgLoader {
             return parse(input, wanted);
         } finally {
             input.close();
-            connection.disconnect();
         }
     }
 
