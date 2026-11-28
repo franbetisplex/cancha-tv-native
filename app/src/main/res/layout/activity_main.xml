@@ -89,7 +89,8 @@
                 android:layout_width="match_parent"
                 android:layout_height="match_parent"
                 android:clipToPadding="false"
-                android:focusable="true"
+                android:focusable="false"
+                android:overScrollMode="never"
                 android:paddingBottom="24dp" />
 
             <androidx.recyclerview.widget.RecyclerView
@@ -97,7 +98,8 @@
                 android:layout_width="match_parent"
                 android:layout_height="match_parent"
                 android:clipToPadding="false"
-                android:focusable="true"
+                android:focusable="false"
+                android:overScrollMode="never"
                 android:paddingBottom="24dp"
                 android:visibility="gone" />
 
@@ -106,7 +108,8 @@
                 android:layout_width="match_parent"
                 android:layout_height="match_parent"
                 android:clipToPadding="false"
-                android:focusable="true"
+                android:focusable="false"
+                android:overScrollMode="never"
                 android:paddingBottom="24dp"
                 android:visibility="gone" />
         </FrameLayout>
