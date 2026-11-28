@@ -78,7 +78,7 @@ public class MainActivity extends Activity {
         guideList.setItemAnimator(null);
         channelsGrid.setItemAnimator(null);
 
-        matchesAdapter = new MatchAdapter(matches, channels);
+        matchesAdapter = new MatchAdapter(channels);
         channelsAdapter = new ChannelAdapter(channels, nowTitles);
         guideAdapter = new GuideAdapter(guide);
         matchesList.setAdapter(matchesAdapter);
@@ -231,7 +231,7 @@ public class MainActivity extends Activity {
     }
 
     private void bindMatches(int index) {
-        matchesAdapter.notifyDataSetChanged();
+        matchesAdapter.setMatches(matches);
         restoreFocus(matchesList, index);
     }
 
@@ -248,7 +248,7 @@ public class MainActivity extends Activity {
                 List<Match> result = null;
                 String failure = null;
                 try {
-                    result = MatchParser.parse(Http.get(Config.MATCHES_URL));
+                    result = MatchParser.parse(Http.postJson(Config.MATCHES_URL, "{}"));
                 } catch (Exception error) {
                     failure = error.getMessage();
                 }
