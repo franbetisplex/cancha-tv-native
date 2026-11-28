@@ -59,16 +59,17 @@ public class MatchAdapter extends RecyclerView.Adapter<MatchAdapter.Holder> {
 
         for (int i = 0; i < match.signals.size(); i += 1) {
             Signal signal = match.signals.get(i);
-            final String stream = Names.find(signal.name, channels);
-            if (stream == null || used.contains(stream)) {
+            Channel channel = Names.match(signal.name, channels);
+            if (channel == null || used.contains(channel.url)) {
                 continue;
             }
-            used.add(stream);
+            used.add(channel.url);
 
-            final String name = signal.name;
+            final String stream = channel.url;
+            final String name = channel.name;
 
             TextView button = new TextView(context);
-            button.setText("\u25b6  " + signal.name);
+            button.setText("\u25b6  " + name);
             button.setTextSize(14);
             button.setTypeface(Typeface.DEFAULT_BOLD);
             button.setGravity(Gravity.CENTER);
