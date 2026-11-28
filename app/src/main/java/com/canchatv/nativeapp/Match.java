@@ -7,10 +7,7 @@ public class Match {
 
     public String competition = "";
     public String time = "";
-    public String home = "";
-    public String away = "";
-    public String status = "scheduled";
-    public Integer homeScore = null;
-    public Integer awayScore = null;
-    public final List<Signal> signals = new ArrayList<>();
+    public Team home = new Team();
+    public Team away = new Team();
+    public final List<TvChannel> channels = new ArrayList<>();
 }
