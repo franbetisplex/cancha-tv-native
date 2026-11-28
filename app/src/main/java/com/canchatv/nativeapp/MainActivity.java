@@ -15,59 +15,142 @@ import java.util.List;
 
 public class MainActivity extends Activity {
 
-    private RecyclerView grid;
+    private TextView tabMatches;
+    private TextView tabChannels;
     private TextView status;
     private ProgressBar loader;
+    private RecyclerView matchesGrid;
+    private RecyclerView channelsGrid;
+
     private final Handler main = new Handler(Looper.getMainLooper());
+    private boolean showingMatches = true;
+    private int pending = 2;
+    private String matchesStatus = "";
+    private String channelsStatus = "";
 
     @Override
     protected void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
         setContentView(R.layout.activity_main);
 
-        grid = findViewById(R.id.grid);
+        tabMatches = findViewById(R.id.tab_matches);
+        tabChannels = findViewById(R.id.tab_channels);
         status = findViewById(R.id.status);
         loader = findViewById(R.id.loader);
+        matchesGrid = findViewById(R.id.matches_grid);
+        channelsGrid = findViewById(R.id.channels_grid);
 
-        grid.setLayoutManager(new GridLayoutManager(this, 4));
-        grid.setHasFixedSize(true);
+        matchesGrid.setLayoutManager(new GridLayoutManager(this, 2));
+        channelsGrid.setLayoutManager(new GridLayoutManager(this, 4));
+
+        tabMatches.setOnClickListener(new View.OnClickListener() {
+            @Override
+            public void onClick(View view) {
+                showTab(true);
+            }
+        });
+        tabChannels.setOnClickListener(new View.OnClickListener() {
+            @Override
+            public void onClick(View view) {
+                showTab(false);
+            }
+        });
+
+        showTab(true);
+        loadMatches();
         loadChannels();
     }
 
-    private void loadChannels() {
-        if (Config.STREAMS_URL.isEmpty()) {
+    private void showTab(boolean matchesTab) {
+        showingMatches = matchesTab;
+        matchesGrid.setVisibility(matchesTab ? View.VISIBLE : View.GONE);
+        channelsGrid.setVisibility(matchesTab ? View.GONE : View.VISIBLE);
+        tabMatches.setTextColor(getResources().getColor(matchesTab ? R.color.accent : R.color.text_muted));
+        tabChannels.setTextColor(getResources().getColor(matchesTab ? R.color.text_muted : R.color.accent));
+        status.setText(matchesTab ? matchesStatus : channelsStatus);
+        if (matchesTab) {
+            matchesGrid.requestFocus();
+        } else {
+            channelsGrid.requestFocus();
+        }
+    }
+
+    private void finishLoading() {
+        pending -= 1;
+        if (pending <= 0) {
             loader.setVisibility(View.GONE);
-            status.setText(getString(R.string.no_source));
+        }
+        status.setText(showingMatches ? matchesStatus : channelsStatus);
+    }
+
+    private void loadMatches() {
+        if (Config.MATCHES_URL.isEmpty()) {
+            matchesStatus = getString(R.string.no_matches_source);
+            finishLoading();
             return;
         }
-
-        status.setText(getString(R.string.loading_channels));
 
         new Thread(new Runnable() {
             @Override
             public void run() {
-                List<Channel> channels = null;
+                List<Match> result = null;
                 String failure = null;
                 try {
-                    channels = M3uParser.parse(Http.get(Config.STREAMS_URL));
+                    result = MatchParser.parse(Http.get(Config.MATCHES_URL));
                 } catch (Exception error) {
                     failure = error.getMessage();
                 }
 
-                final List<Channel> result = channels;
+                final List<Match> data = result;
                 final String message = failure;
 
                 main.post(new Runnable() {
                     @Override
                     public void run() {
-                        loader.setVisibility(View.GONE);
-                        if (result == null || result.isEmpty()) {
-                            status.setText(message == null ? getString(R.string.no_channels) : getString(R.string.load_error, message));
-                            return;
+                        if (data == null || data.isEmpty()) {
+                            matchesStatus = message == null ? getString(R.string.no_matches) : getString(R.string.load_error, message);
+                        } else {
+                            matchesGrid.setAdapter(new MatchAdapter(data));
+                            matchesStatus = getString(R.string.match_count, data.size());
                         }
-                        status.setText(getString(R.string.channel_count, result.size()));
-                        grid.setAdapter(new ChannelAdapter(result));
-                        grid.requestFocus();
+                        finishLoading();
+                    }
+                });
+            }
+        }).start();
+    }
+
+    private void loadChannels() {
+        if (Config.STREAMS_URL.isEmpty()) {
+            channelsStatus = getString(R.string.no_source);
+            finishLoading();
+            return;
+        }
+
+        new Thread(new Runnable() {
+            @Override
+            public void run() {
+                List<Channel> result = null;
+                String failure = null;
+                try {
+                    result = M3uParser.parse(Http.get(Config.STREAMS_URL));
+                } catch (Exception error) {
+                    failure = error.getMessage();
+                }
+
+                final List<Channel> data = result;
+                final String message = failure;
+
+                main.post(new Runnable() {
+                    @Override
+                    public void run() {
+                        if (data == null || data.isEmpty()) {
+                            channelsStatus = message == null ? getString(R.string.no_channels) : getString(R.string.load_error, message);
+                        } else {
+                            channelsGrid.setAdapter(new ChannelAdapter(data));
+                            channelsStatus = getString(R.string.channel_count, data.size());
+                        }
+                        finishLoading();
                     }
                 });
             }
