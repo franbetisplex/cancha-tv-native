@@ -30,6 +30,7 @@ public class MainActivity extends Activity {
     private final Map<String, String> streams = new HashMap<>();
 
     private boolean showingMatches = true;
+    private boolean firstRun = true;
     private int pending = 2;
     private String matchesStatus = "";
     private String channelsStatus = "";
@@ -63,6 +64,22 @@ public class MainActivity extends Activity {
         });
 
         showTab(true);
+        reload();
+    }
+
+    // Cada vez que se entra en la app (o se vuelve de un canal) los datos se actualizan solos.
+    @Override
+    protected void onResume() {
+        super.onResume();
+        if (firstRun) {
+            firstRun = false;
+            return;
+        }
+        reload();
+    }
+
+    private void reload() {
+        pending = 2;
         loadMatches();
         loadChannels();
     }
@@ -89,11 +106,38 @@ public class MainActivity extends Activity {
         status.setText(showingMatches ? matchesStatus : channelsStatus);
     }
 
-    private void bindMatches() {
+    private int focusedIndex(RecyclerView grid) {
+        View child = grid.getFocusedChild();
+        if (child == null) {
+            return -1;
+        }
+        RecyclerView.ViewHolder holder = grid.findContainingViewHolder(child);
+        return holder == null ? -1 : holder.getAdapterPosition();
+    }
+
+    // Al actualizar se mantiene el foco donde estaba.
+    private void restoreFocus(final RecyclerView grid, final int index) {
+        if (index <= 0) {
+            return;
+        }
+        grid.post(new Runnable() {
+            @Override
+            public void run() {
+                grid.scrollToPosition(index);
+                RecyclerView.ViewHolder holder = grid.findViewHolderForAdapterPosition(index);
+                if (holder != null) {
+                    holder.itemView.requestFocus();
+                }
+            }
+        });
+    }
+
+    private void bindMatches(int index) {
         if (matches.isEmpty()) {
             return;
         }
         matchesGrid.setAdapter(new MatchAdapter(matches, streams));
+        restoreFocus(matchesGrid, index);
     }
 
     private void loadMatches() {
@@ -123,9 +167,10 @@ public class MainActivity extends Activity {
                         if (data == null || data.isEmpty()) {
                             matchesStatus = message == null ? getString(R.string.no_matches) : getString(R.string.load_error, message);
                         } else {
+                            int index = focusedIndex(matchesGrid);
                             matches.clear();
                             matches.addAll(data);
-                            bindMatches();
+                            bindMatches(index);
                             matchesStatus = getString(R.string.match_count, data.size());
                         }
                         finishLoading();
@@ -162,12 +207,14 @@ public class MainActivity extends Activity {
                         if (data == null || data.isEmpty()) {
                             channelsStatus = message == null ? getString(R.string.no_channels) : getString(R.string.load_error, message);
                         } else {
+                            int index = focusedIndex(channelsGrid);
                             streams.clear();
                             for (Channel channel : data) {
                                 streams.put(Names.normalize(channel.name), channel.url);
                             }
                             channelsGrid.setAdapter(new ChannelAdapter(data));
-                            bindMatches();
+                            restoreFocus(channelsGrid, index);
+                            bindMatches(focusedIndex(matchesGrid));
                             channelsStatus = getString(R.string.channel_count, data.size());
                         }
                         finishLoading();
