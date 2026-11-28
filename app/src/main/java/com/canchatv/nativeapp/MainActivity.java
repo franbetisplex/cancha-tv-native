@@ -11,9 +11,12 @@ import android.widget.TextView;
 import androidx.recyclerview.widget.GridLayoutManager;
 import androidx.recyclerview.widget.RecyclerView;
 
+import java.text.SimpleDateFormat;
 import java.util.ArrayList;
+import java.util.Date;
 import java.util.HashMap;
 import java.util.List;
+import java.util.Locale;
 import java.util.Map;
 
 public class MainActivity extends Activity {
@@ -78,10 +81,28 @@ public class MainActivity extends Activity {
         reload();
     }
 
+    // Mando: ATRAS en CANALES vuelve a PARTIDOS.
+    @Override
+    public void onBackPressed() {
+        if (!showingMatches) {
+            showTab(true);
+            return;
+        }
+        super.onBackPressed();
+    }
+
     private void reload() {
         pending = 2;
         loadMatches();
         loadChannels();
+    }
+
+    private String stamp() {
+        return new SimpleDateFormat("HH:mm", Locale.getDefault()).format(new Date());
+    }
+
+    private String withStamp(String text) {
+        return text + "  ·  " + getString(R.string.updated_at, stamp());
     }
 
     private void showTab(boolean matchesTab) {
@@ -91,11 +112,21 @@ public class MainActivity extends Activity {
         tabMatches.setTextColor(getResources().getColor(matchesTab ? R.color.accent : R.color.text_muted));
         tabChannels.setTextColor(getResources().getColor(matchesTab ? R.color.text_muted : R.color.accent));
         status.setText(matchesTab ? matchesStatus : channelsStatus);
-        if (matchesTab) {
-            matchesGrid.requestFocus();
-        } else {
-            channelsGrid.requestFocus();
-        }
+        focusFirst(matchesTab ? matchesGrid : channelsGrid);
+    }
+
+    private void focusFirst(final RecyclerView grid) {
+        grid.post(new Runnable() {
+            @Override
+            public void run() {
+                RecyclerView.ViewHolder holder = grid.findViewHolderForAdapterPosition(0);
+                if (holder != null) {
+                    holder.itemView.requestFocus();
+                } else {
+                    grid.requestFocus();
+                }
+            }
+        });
     }
 
     private void finishLoading() {
@@ -117,7 +148,7 @@ public class MainActivity extends Activity {
 
     // Al actualizar se mantiene el foco donde estaba.
     private void restoreFocus(final RecyclerView grid, final int index) {
-        if (index <= 0) {
+        if (index < 0) {
             return;
         }
         grid.post(new Runnable() {
@@ -171,7 +202,7 @@ public class MainActivity extends Activity {
                             matches.clear();
                             matches.addAll(data);
                             bindMatches(index);
-                            matchesStatus = getString(R.string.match_count, data.size());
+                            matchesStatus = withStamp(getString(R.string.match_count, data.size()));
                         }
                         finishLoading();
                     }
@@ -215,7 +246,7 @@ public class MainActivity extends Activity {
                             channelsGrid.setAdapter(new ChannelAdapter(data));
                             restoreFocus(channelsGrid, index);
                             bindMatches(focusedIndex(matchesGrid));
-                            channelsStatus = getString(R.string.channel_count, data.size());
+                            channelsStatus = withStamp(getString(R.string.channel_count, data.size()));
                         }
                         finishLoading();
                     }
