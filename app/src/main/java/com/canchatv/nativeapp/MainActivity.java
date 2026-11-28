@@ -11,7 +11,10 @@ import android.widget.TextView;
 import androidx.recyclerview.widget.GridLayoutManager;
 import androidx.recyclerview.widget.RecyclerView;
 
+import java.util.ArrayList;
+import java.util.HashMap;
 import java.util.List;
+import java.util.Map;
 
 public class MainActivity extends Activity {
 
@@ -23,6 +26,9 @@ public class MainActivity extends Activity {
     private RecyclerView channelsGrid;
 
     private final Handler main = new Handler(Looper.getMainLooper());
+    private final List<Match> matches = new ArrayList<>();
+    private final Map<String, String> streams = new HashMap<>();
+
     private boolean showingMatches = true;
     private int pending = 2;
     private String matchesStatus = "";
@@ -83,6 +89,13 @@ public class MainActivity extends Activity {
         status.setText(showingMatches ? matchesStatus : channelsStatus);
     }
 
+    private void bindMatches() {
+        if (matches.isEmpty()) {
+            return;
+        }
+        matchesGrid.setAdapter(new MatchAdapter(matches, streams));
+    }
+
     private void loadMatches() {
         if (Config.MATCHES_URL.isEmpty()) {
             matchesStatus = getString(R.string.no_matches_source);
@@ -110,7 +123,9 @@ public class MainActivity extends Activity {
                         if (data == null || data.isEmpty()) {
                             matchesStatus = message == null ? getString(R.string.no_matches) : getString(R.string.load_error, message);
                         } else {
-                            matchesGrid.setAdapter(new MatchAdapter(data));
+                            matches.clear();
+                            matches.addAll(data);
+                            bindMatches();
                             matchesStatus = getString(R.string.match_count, data.size());
                         }
                         finishLoading();
@@ -147,7 +162,12 @@ public class MainActivity extends Activity {
                         if (data == null || data.isEmpty()) {
                             channelsStatus = message == null ? getString(R.string.no_channels) : getString(R.string.load_error, message);
                         } else {
+                            streams.clear();
+                            for (Channel channel : data) {
+                                streams.put(Names.normalize(channel.name), channel.url);
+                            }
                             channelsGrid.setAdapter(new ChannelAdapter(data));
+                            bindMatches();
                             channelsStatus = getString(R.string.channel_count, data.size());
                         }
                         finishLoading();

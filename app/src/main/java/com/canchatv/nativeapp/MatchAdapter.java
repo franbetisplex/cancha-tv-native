@@ -14,13 +14,16 @@ import androidx.annotation.NonNull;
 import androidx.recyclerview.widget.RecyclerView;
 
 import java.util.List;
+import java.util.Map;
 
 public class MatchAdapter extends RecyclerView.Adapter<MatchAdapter.Holder> {
 
     private final List<Match> matches;
+    private final Map<String, String> streams;
 
-    public MatchAdapter(List<Match> matches) {
+    public MatchAdapter(List<Match> matches, Map<String, String> streams) {
         this.matches = matches;
+        this.streams = streams;
     }
 
     @NonNull
@@ -60,16 +63,14 @@ public class MatchAdapter extends RecyclerView.Adapter<MatchAdapter.Holder> {
 
         for (int i = 0; i < match.signals.size(); i += 1) {
             Signal signal = match.signals.get(i);
+            final String name = signal.name;
+            final String stream = Names.find(signal.name, streams);
+
             TextView button = new TextView(context);
             button.setText("▶  " + signal.name);
-            button.setTextColor(context.getResources().getColor(R.color.text_primary));
             button.setTextSize(15);
             button.setTypeface(Typeface.DEFAULT_BOLD);
             button.setGravity(Gravity.CENTER);
-            button.setFocusable(true);
-            button.setFocusableInTouchMode(true);
-            button.setClickable(true);
-            button.setBackgroundResource(R.drawable.signal_background);
 
             LinearLayout.LayoutParams params = new LinearLayout.LayoutParams(
                     LinearLayout.LayoutParams.MATCH_PARENT,
@@ -77,17 +78,27 @@ public class MatchAdapter extends RecyclerView.Adapter<MatchAdapter.Holder> {
             params.topMargin = dp(context, 8);
             button.setLayoutParams(params);
 
-            final String name = signal.name;
-            final String url = signal.url;
-            button.setOnClickListener(new View.OnClickListener() {
-                @Override
-                public void onClick(View clicked) {
-                    Intent intent = new Intent(clicked.getContext(), PlayerActivity.class);
-                    intent.putExtra(PlayerActivity.EXTRA_NAME, name);
-                    intent.putExtra(PlayerActivity.EXTRA_URL, url);
-                    clicked.getContext().startActivity(intent);
-                }
-            });
+            if (stream == null) {
+                button.setTextColor(context.getResources().getColor(R.color.text_muted));
+                button.setBackgroundResource(R.drawable.card_background);
+                button.setFocusable(false);
+                button.setClickable(false);
+            } else {
+                button.setTextColor(context.getResources().getColor(R.color.text_primary));
+                button.setBackgroundResource(R.drawable.signal_background);
+                button.setFocusable(true);
+                button.setFocusableInTouchMode(true);
+                button.setClickable(true);
+                button.setOnClickListener(new View.OnClickListener() {
+                    @Override
+                    public void onClick(View clicked) {
+                        Intent intent = new Intent(clicked.getContext(), PlayerActivity.class);
+                        intent.putExtra(PlayerActivity.EXTRA_NAME, name);
+                        intent.putExtra(PlayerActivity.EXTRA_URL, stream);
+                        clicked.getContext().startActivity(intent);
+                    }
+                });
+            }
 
             holder.signals.addView(button);
         }
