@@ -43,7 +43,6 @@
                 android:background="@drawable/tab_background"
                 android:clickable="true"
                 android:focusable="true"
-                android:nextFocusDown="@id/matches_grid"
                 android:letterSpacing="0.08"
                 android:paddingStart="20dp"
                 android:paddingTop="11dp"
@@ -55,25 +54,6 @@
                 android:textStyle="bold" />
 
             <TextView
-                android:id="@+id/tab_guide"
-                android:layout_width="wrap_content"
-                android:layout_height="wrap_content"
-                android:layout_marginStart="10dp"
-                android:background="@drawable/tab_background"
-                android:clickable="true"
-                android:focusable="true"
-                android:nextFocusDown="@id/guide_grid"
-                android:letterSpacing="0.08"
-                android:paddingStart="20dp"
-                android:paddingTop="11dp"
-                android:paddingEnd="20dp"
-                android:paddingBottom="11dp"
-                android:text="@string/tab_guide"
-                android:textColor="@color/text_muted"
-                android:textSize="14sp"
-                android:textStyle="bold" />
-
-            <TextView
                 android:id="@+id/tab_channels"
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
@@ -81,7 +61,6 @@
                 android:background="@drawable/tab_background"
                 android:clickable="true"
                 android:focusable="true"
-                android:nextFocusDown="@id/channels_grid"
                 android:letterSpacing="0.08"
                 android:paddingStart="20dp"
                 android:paddingTop="11dp"
@@ -120,30 +99,17 @@
                 android:layout_width="match_parent"
                 android:layout_height="match_parent"
                 android:clipToPadding="false"
-                android:descendantFocusability="afterDescendants"
-                android:focusable="true"
+                android:focusable="false"
                 android:overScrollMode="never"
                 android:paddingTop="8dp"
                 android:paddingBottom="24dp" />
-
-            <com.canchatv.nativeapp.TvRecyclerView
-                android:id="@+id/guide_grid"
-                android:layout_width="match_parent"
-                android:layout_height="match_parent"
-                android:clipToPadding="false"
-                android:descendantFocusability="afterDescendants"
-                android:focusable="true"
-                android:overScrollMode="never"
-                android:paddingBottom="24dp"
-                android:visibility="gone" />
 
             <com.canchatv.nativeapp.TvRecyclerView
                 android:id="@+id/channels_grid"
                 android:layout_width="match_parent"
                 android:layout_height="match_parent"
                 android:clipToPadding="false"
-                android:descendantFocusability="afterDescendants"
-                android:focusable="true"
+                android:focusable="false"
                 android:overScrollMode="never"
                 android:paddingBottom="24dp"
                 android:visibility="gone" />
