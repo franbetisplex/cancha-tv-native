@@ -1,0 +1,1 @@
+La clave de firma la genera y guarda la compilacion automatica (release "firma" del repositorio).
