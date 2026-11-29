@@ -1,14 +1,14 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <color name="background">#0A0D13</color>
-    <color name="surface">#10141C</color>
+    <color name="background">#070A0F</color>
+    <color name="surface">#0F141C</color>
     <color name="surface_high">#1B2230</color>
-    <color name="card">#141924</color>
-    <color name="card_focused">#242E40</color>
+    <color name="card">#0F141C</color>
+    <color name="card_focused">#16202E</color>
     <color name="accent">#C8FF3D</color>
-    <color name="accent_soft">#2EC8FF3D</color>
+    <color name="accent_soft">#33C8FF3D</color>
     <color name="live">#FF4B45</color>
-    <color name="divider">#232B39</color>
+    <color name="divider">#263041</color>
     <color name="text_primary">#FFFFFF</color>
     <color name="text_secondary">#C6CEDA</color>
     <color name="text_muted">#8A93A4</color>

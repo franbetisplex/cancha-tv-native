@@ -33,6 +33,7 @@ public class MainActivity extends Activity {
     private TextView tabGuide;
     private TextView tabChannels;
     private TextView status;
+    private TextView pageTitle;
     private ProgressBar loader;
     private RecyclerView matchesList;
     private RecyclerView guideList;
@@ -71,6 +72,7 @@ public class MainActivity extends Activity {
         tabGuide = findViewById(R.id.tab_guide);
         tabChannels = findViewById(R.id.tab_channels);
         status = findViewById(R.id.status);
+        pageTitle = findViewById(R.id.page_title);
         loader = findViewById(R.id.loader);
         matchesList = findViewById(R.id.matches_grid);
         guideList = findViewById(R.id.guide_grid);
@@ -81,7 +83,8 @@ public class MainActivity extends Activity {
         channelsGrid.setHasFixedSize(true);
         matchesList.setLayoutManager(new LinearLayoutManager(this));
         guideList.setLayoutManager(new LinearLayoutManager(this));
-        channelsGrid.setLayoutManager(new LinearLayoutManager(this));
+        // Los canales van en rejilla, como en el diseno nuevo.
+        channelsGrid.setLayoutManager(new GridLayoutManager(this, 3));
 
         // Sin animaciones al refrescar: la lista no parpadea ni pierde el foco.
         matchesList.setItemAnimator(null);
@@ -235,6 +238,11 @@ public class MainActivity extends Activity {
         return getResources().getColor(id);
     }
 
+    private void paintTab(TextView view, boolean active) {
+        view.setBackgroundResource(active ? R.drawable.tab_active : R.drawable.tab_background);
+        view.setTextColor(color(active ? R.color.background : R.color.text_muted));
+    }
+
     private RecyclerView visibleList() {
         if (tab == TAB_GUIDE) {
             return guideList;
@@ -255,9 +263,13 @@ public class MainActivity extends Activity {
         guideList.setVisibility(which == TAB_GUIDE ? View.VISIBLE : View.GONE);
         channelsGrid.setVisibility(which == TAB_CHANNELS ? View.VISIBLE : View.GONE);
 
-        tabMatches.setTextColor(color(which == TAB_MATCHES ? R.color.accent : R.color.text_muted));
-        tabGuide.setTextColor(color(which == TAB_GUIDE ? R.color.accent : R.color.text_muted));
-        tabChannels.setTextColor(color(which == TAB_CHANNELS ? R.color.accent : R.color.text_muted));
+        // La pestana activa va rellena en verde; el resto, en gris.
+        paintTab(tabMatches, which == TAB_MATCHES);
+        paintTab(tabGuide, which == TAB_GUIDE);
+        paintTab(tabChannels, which == TAB_CHANNELS);
+        pageTitle.setText(which == TAB_GUIDE
+                ? R.string.tab_guide
+                : which == TAB_CHANNELS ? R.string.tab_channels : R.string.title_matches);
 
         status.setText(statusForTab());
 

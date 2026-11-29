@@ -100,6 +100,7 @@ public class MatchAdapter extends RecyclerView.Adapter<RecyclerView.ViewHolder> 
 
         holder.time.setText(match.time);
         bindScore(holder.score, match);
+        bindStatus(holder.status, match);
         holder.home.setText(match.home.name);
         holder.away.setText(match.away.name);
 
@@ -185,15 +186,15 @@ public class MatchAdapter extends RecyclerView.Adapter<RecyclerView.ViewHolder> 
 
     private TextView createSignalButton(Context context) {
         TextView button = new TextView(context);
-        button.setTextSize(13);
+        button.setTextSize(15);
         button.setLetterSpacing(0.02f);
         button.setTypeface(Typeface.DEFAULT_BOLD);
         button.setGravity(Gravity.CENTER);
-        button.setPadding(dp(context, 18), 0, dp(context, 18), 0);
+        button.setPadding(dp(context, 22), 0, dp(context, 22), 0);
 
         LinearLayout.LayoutParams params = new LinearLayout.LayoutParams(
                 LinearLayout.LayoutParams.WRAP_CONTENT,
-                dp(context, 40));
+                dp(context, 46));
         params.setMargins(0, 0, 0, dp(context, 6));
         button.setLayoutParams(params);
 
@@ -348,6 +349,23 @@ public class MatchAdapter extends RecyclerView.Adapter<RecyclerView.ViewHolder> 
         button.setText((recommended ? "\u2605  " : "\u25b6  ") + channel.name);
     }
 
+    // Estado del partido debajo de la hora: directo, descanso o final.
+    private void bindStatus(TextView view, Match match) {
+        Context context = view.getContext();
+        String label;
+        if ("final".equals(match.phase)) {
+            label = "FINAL";
+        } else if ("descanso".equals(match.phase)) {
+            label = "DESCANSO";
+        } else if ("directo".equals(match.phase)) {
+            label = match.minute > 0 ? match.minute + "'" : "DIRECTO";
+        } else {
+            label = "HOY";
+        }
+        view.setText(label);
+        view.setTextColor(context.getResources().getColor(match.isLive() ? R.color.live : R.color.text_muted));
+    }
+
     // Resultado del partido: en rojo mientras se esta jugando.
     private void bindScore(TextView view, Match match) {
         Context context = view.getContext();
@@ -421,6 +439,7 @@ public class MatchAdapter extends RecyclerView.Adapter<RecyclerView.ViewHolder> 
     static class MatchHolder extends RecyclerView.ViewHolder {
         final TextView time;
         final TextView score;
+        final TextView status;
         final TextView home;
         final TextView away;
         final ImageView homeCrest;
@@ -431,6 +450,7 @@ public class MatchAdapter extends RecyclerView.Adapter<RecyclerView.ViewHolder> 
             super(view);
             time = view.findViewById(R.id.match_time);
             score = view.findViewById(R.id.match_score);
+            status = view.findViewById(R.id.match_status);
             home = view.findViewById(R.id.match_home);
             away = view.findViewById(R.id.match_away);
             homeCrest = view.findViewById(R.id.match_home_crest);
