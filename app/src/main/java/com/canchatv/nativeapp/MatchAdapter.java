@@ -32,9 +32,15 @@ public class MatchAdapter extends RecyclerView.Adapter<RecyclerView.ViewHolder> 
     private final List<Object> rows = new ArrayList<>();
     // Senales ya cruzadas con la lista M3U: no se recalculan en cada movimiento del mando.
     private final Map<String, List<Channel>> signalCache = new HashMap<>();
+    // Arriba del primer partido: el foco vuelve a la pestana PARTIDOS.
+    private Runnable exitUp;
 
     public MatchAdapter(List<Channel> channels) {
         this.channels = channels;
+    }
+
+    public void setOnExitUp(Runnable action) {
+        exitUp = action;
     }
 
     // Los partidos van agrupados por competicion, como en la web.
@@ -257,8 +263,15 @@ public class MatchAdapter extends RecyclerView.Adapter<RecyclerView.ViewHolder> 
         while (target >= 0 && target < rows.size() && !(rows.get(target) instanceof Match)) {
             target += direction;
         }
-        if (target < 0 || target >= rows.size()) {
+        if (target < 0) {
+            if (exitUp != null) {
+                exitUp.run();
+                return true;
+            }
             return false;
+        }
+        if (target >= rows.size()) {
+            return true;
         }
 
         final int wanted = target;
