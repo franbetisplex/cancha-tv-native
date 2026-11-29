@@ -7,12 +7,9 @@ import android.view.View;
 import android.view.ViewGroup;
 import android.widget.ImageView;
 import android.widget.TextView;
-
 import androidx.annotation.NonNull;
 import androidx.recyclerview.widget.RecyclerView;
-
 import com.bumptech.glide.Glide;
-
 import java.util.List;
 import java.util.Map;
 
@@ -39,7 +36,6 @@ public class ChannelAdapter extends RecyclerView.Adapter<ChannelAdapter.Holder> 
         holder.name.setText(channel.name);
         holder.initial.setText(initialOf(channel.name));
 
-        // Lo que el canal esta echando ahora mismo, segun la guia.
         String now = nowTitles.get(EpgLoader.key(channel.name));
         if (now == null || now.isEmpty()) {
             holder.now.setVisibility(View.GONE);
@@ -59,21 +55,15 @@ public class ChannelAdapter extends RecyclerView.Adapter<ChannelAdapter.Holder> 
     }
 
     private String initialOf(String name) {
-        if (name == null || name.isEmpty()) {
-            return "TV";
-        }
+        if (name == null || name.isEmpty()) return "TV";
         return name.substring(0, 1).toUpperCase();
     }
 
     @Override
-    public int getItemCount() {
-        return channels.size();
-    }
+    public int getItemCount() { return channels.size(); }
 
     class Holder extends RecyclerView.ViewHolder {
-        final TextView name;
-        final TextView initial;
-        final TextView now;
+        final TextView name, initial, now;
         final ImageView logo;
 
         Holder(View view) {
@@ -83,20 +73,15 @@ public class ChannelAdapter extends RecyclerView.Adapter<ChannelAdapter.Holder> 
             now = view.findViewById(R.id.channel_now);
             logo = view.findViewById(R.id.channel_logo);
 
-            view.setOnClickListener(new View.OnClickListener() {
-                @Override
-                public void onClick(View clicked) {
-                    int position = getBindingAdapterPosition();
-                    if (position == RecyclerView.NO_POSITION) {
-                        return;
-                    }
-                    Channel channel = channels.get(position);
-                    Context context = clicked.getContext();
-                    Intent intent = new Intent(context, PlayerActivity.class);
-                    intent.putExtra(PlayerActivity.EXTRA_NAME, channel.name);
-                    intent.putExtra(PlayerActivity.EXTRA_URL, channel.url);
-                    context.startActivity(intent);
-                }
+            view.setOnClickListener(clicked -> {
+                int position = getBindingAdapterPosition();
+                if (position == RecyclerView.NO_POSITION) return;
+                Channel channel = channels.get(position);
+                Context context = clicked.getContext();
+                Intent intent = new Intent(context, PlayerActivity.class);
+                intent.putExtra("name", channel.name);
+                intent.putExtra("url", channel.url);
+                context.startActivity(intent);
             });
         }
     }
