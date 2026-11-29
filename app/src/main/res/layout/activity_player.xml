@@ -4,8 +4,8 @@
     android:layout_height="match_parent"
     android:background="@android:color/black">
 
-    <org.videolan.libvlc.util.VLCVideoLayout
-        android:id="@+id/video_layout"
+    <SurfaceView
+        android:id="@+id/video_surface"
         android:layout_width="match_parent"
         android:layout_height="match_parent" />
 
