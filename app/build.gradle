@@ -1,0 +1,42 @@
+plugins {
+    id 'com.android.application'
+}
+
+android {
+    namespace 'com.canchatv.nativeapp'
+    compileSdk 35
+
+    defaultConfig {
+        applicationId "com.canchatv.nativeapp"
+        minSdk 23
+        targetSdk 35
+        versionCode 23
+        versionName "1.23"
+    }
+
+    signingConfigs {
+        release {
+            def storePath = System.getenv("KEYSTORE_PATH")
+            if (storePath != null) {
+                storeFile file(storePath)
+                storePassword System.getenv("KEYSTORE_PASSWORD")
+                keyAlias System.getenv("KEY_ALIAS")
+                keyPassword System.getenv("KEY_PASSWORD")
+            }
+        }
+    }
+
+    buildTypes {
+        release {
+            minifyEnabled false
+            if (System.getenv("KEYSTORE_PATH") != null) {
+                signingConfig signingConfigs.release
+            }
+        }
+    }
+
+    compileOptions {
+        sourceCompatibility JavaVersion.VERSION_17
+        targetCompatibility JavaVersion.VERSION_17
+    }
+}
