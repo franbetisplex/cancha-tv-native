@@ -2,77 +2,50 @@ package com.canchatv.nativeapp;
 
 import android.app.Activity;
 import android.os.Bundle;
-import android.os.Handler;
-import android.view.KeyEvent;
 import android.view.View;
 import android.widget.ProgressBar;
-import android.widget.TextView;
 import org.videolan.libvlc.LibVLC;
-import org.videolan.libvlc.Media;
 import org.videolan.libvlc.MediaPlayer;
 import org.videolan.libvlc.util.VLCVideoLayout;
 import java.util.ArrayList;
 
 public class PlayerActivity extends Activity {
-    private LibVLC mLibVLC;
-    private MediaPlayer mMediaPlayer;
-    private VLCVideoLayout mVideoLayout;
-    private ProgressBar mLoader;
-    private TextView mErrorText;
-    private String mUrl;
+    public static final String EXTRA_NAME = "name";
+    public static final String EXTRA_URL = "url";
+
+    private LibVLC libVLC;
+    private MediaPlayer mediaPlayer;
+    private VLCVideoLayout videoLayout;
+    private ProgressBar progressBar;
 
     @Override
     protected void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
         setContentView(R.layout.activity_player);
 
-        mUrl = getIntent().getStringExtra("url");
-        mVideoLayout = findViewById(R.id.video_layout);
-        mLoader = findViewById(R.id.player_loader);
-        mErrorText = findViewById(R.id.player_error_text);
+        String name = getIntent().getStringExtra(EXTRA_NAME);
+        String url = getIntent().getStringExtra(EXTRA_URL);
+
+        videoLayout = findViewById(R.id.video_layout);
+        progressBar = findViewById(R.id.player_loader);
 
         ArrayList<String> options = new ArrayList<>();
-        options.add("--network-caching=1500");
-        options.add("--clock-jitter=0");
-        options.add("--clock-synchro=0");
-        options.add("--http-reconnect=true");
-        mLibVLC = new LibVLC(this, options);
-        mMediaPlayer = new MediaPlayer(mLibVLC);
-        mMediaPlayer.attachViews(mVideoLayout, null, false, false);
+        options.add("--no-audio-time-stretch");
+        options.add("--buffering=1000");
 
-        play();
-    }
+        libVLC = new LibVLC(this, options);
+        mediaPlayer = new MediaPlayer(libVLC);
+        mediaPlayer.attachViews(videoLayout, null, false, false);
 
-    private void play() {
-        mLoader.setVisibility(View.VISIBLE);
-        mErrorText.setVisibility(View.GONE);
-        Media media = new Media(mLibVLC, android.net.Uri.parse(mUrl));
-        media.addOption(":network-caching=1500");
-        media.addOption(":rtsp-tcp");
-        mMediaPlayer.setMedia(media);
-        mMediaPlayer.play();
-    }
-
-    @Override
-    protected void onStop() {
-        super.onStop();
-        mMediaPlayer.stop();
-        mMediaPlayer.detachViews();
+        org.videolan.libvlc.Media media = new org.videolan.libvlc.Media(libVLC, android.net.Uri.parse(url));
+        mediaPlayer.setMedia(media);
+        mediaPlayer.play();
     }
 
     @Override
     protected void onDestroy() {
         super.onDestroy();
-        mMediaPlayer.release();
-        mLibVLC.release();
-    }
-
-    @Override
-    public boolean onKeyDown(int keyCode, KeyEvent event) {
-        if (keyCode == KeyEvent.KEYCODE_DPAD_CENTER || keyCode == KeyEvent.KEYCODE_ENTER) {
-            if (!mMediaPlayer.isPlaying()) play();
-            return true;
-        }
-        return super.onKeyDown(keyCode, event);
+        mediaPlayer.release();
+        libVLC.release();
     }
 }
