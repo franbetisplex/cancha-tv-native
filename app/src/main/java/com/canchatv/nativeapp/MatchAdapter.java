@@ -95,11 +95,11 @@ public class MatchAdapter extends RecyclerView.Adapter<RecyclerView.ViewHolder> 
         Context context = holder.itemView.getContext();
 
         holder.time.setText(match.time);
-        holder.home.setText(match.homeName);
-        holder.away.setText(match.awayName);
+        holder.home.setText(match.home.name);
+        holder.away.setText(match.away.name);
 
-        paintCrest(context, holder.homeCrest, match.homeLogo, match.homeColor);
-        paintCrest(context, holder.awayCrest, match.awayLogo, match.awayColor);
+        paintCrest(context, holder.homeCrest, match.home);
+        paintCrest(context, holder.awayCrest, match.away);
 
         bindSignals(context, holder.signals, signalsFor(match));
     }
@@ -134,7 +134,7 @@ public class MatchAdapter extends RecyclerView.Adapter<RecyclerView.ViewHolder> 
     }
 
     private List<Channel> signalsFor(Match match) {
-        String key = match.homeName + "|" + match.awayName + "|" + match.time;
+        String key = match.home.name + "|" + match.away.name + "|" + match.time;
         List<Channel> cached = signalCache.get(key);
         if (cached != null) {
             return cached;
@@ -142,21 +142,38 @@ public class MatchAdapter extends RecyclerView.Adapter<RecyclerView.ViewHolder> 
 
         List<Channel> resolved = new ArrayList<>();
         List<String> used = new ArrayList<>();
-        for (String channelName : match.channels) {
-            Channel found = null;
-            for (Channel c : channels) {
-                if (c.name.equalsIgnoreCase(channelName)) {
-                    found = c;
-                    break;
-                }
+        for (TvChannel channel : match.channels) {
+            Channel found = resolve(channel);
+            if (found == null || used.contains(found.url)) {
+                continue;
             }
-            if (found != null && !used.contains(found.url)) {
-                used.add(found.url);
-                resolved.add(found);
-            }
+            used.add(found.url);
+            resolved.add(found);
         }
         signalCache.put(key, resolved);
         return resolved;
+    }
+
+    private Channel resolve(TvChannel channel) {
+        String label = channel.label == null ? "" : channel.label.trim();
+        String name = channel.channelName == null ? "" : channel.channelName.trim();
+
+        Channel found = null;
+        if (label.split("\\s+").length >= 2) {
+            found = Names.match(label, channels);
+        }
+        if (found == null && !name.isEmpty()) {
+            for (Channel candidate : channels) {
+                if (candidate.name.equalsIgnoreCase(name)) {
+                    found = candidate;
+                    break;
+                }
+            }
+        }
+        if (found == null) {
+            found = Names.match(name.isEmpty() ? label : name, channels);
+        }
+        return found;
     }
 
     private TextView createSignalButton(Context context) {
@@ -173,6 +190,7 @@ public class MatchAdapter extends RecyclerView.Adapter<RecyclerView.ViewHolder> 
         params.setMargins(0, 0, 0, dp(context, 6));
         button.setLayoutParams(params);
 
+        button.setTextColor(context.getColorStateList(R.color.signal_text));
         button.setBackgroundResource(R.drawable.signal_background);
         button.setFocusable(true);
         button.setFocusableInTouchMode(true);
@@ -180,9 +198,15 @@ public class MatchAdapter extends RecyclerView.Adapter<RecyclerView.ViewHolder> 
         button.setOnKeyListener(new View.OnKeyListener() {
             @Override
             public boolean onKey(View view, int keyCode, KeyEvent event) {
-                if (event.getAction() != KeyEvent.ACTION_DOWN) return false;
-                if (keyCode == KeyEvent.KEYCODE_DPAD_DOWN) return moveSignal(view, 1);
-                if (keyCode == KeyEvent.KEYCODE_DPAD_UP) return moveSignal(view, -1);
+                if (event.getAction() != KeyEvent.ACTION_DOWN) {
+                    return false;
+                }
+                if (keyCode == KeyEvent.KEYCODE_DPAD_DOWN) {
+                    return moveSignal(view, 1);
+                }
+                if (keyCode == KeyEvent.KEYCODE_DPAD_UP) {
+                    return moveSignal(view, -1);
+                }
                 return false;
             }
         });
@@ -190,7 +214,9 @@ public class MatchAdapter extends RecyclerView.Adapter<RecyclerView.ViewHolder> 
             @Override
             public void onClick(View view) {
                 Object tag = view.getTag();
-                if (!(tag instanceof Channel)) return;
+                if (!(tag instanceof Channel)) {
+                    return;
+                }
                 Channel channel = (Channel) tag;
                 Intent intent = new Intent(view.getContext(), PlayerActivity.class);
                 intent.putExtra(PlayerActivity.EXTRA_NAME, channel.name);
@@ -214,21 +240,38 @@ public class MatchAdapter extends RecyclerView.Adapter<RecyclerView.ViewHolder> 
     }
 
     private boolean moveRow(View button, int direction) {
-        if (!(button.getParent() instanceof LinearLayout)) return false;
-        final LinearLayout box = (LinearLayout) button.getParent();
-        View row = button;
-        while (row.getParent() instanceof View && !(row.getParent() instanceof RecyclerView)) row = (View) row.getParent();
-        if (!(row.getParent() instanceof RecyclerView)) return false;
-        final RecyclerView list = (RecyclerView) row.getParent();
-        int position = list.getChildAdapterPosition(row);
-        if (position < 0) return false;
-        int target = position + direction;
-        while (target >= 0 && target < rows.size() && !(rows.get(target) instanceof Match)) target += direction;
-        if (target < 0) {
-            if (exitUp != null) { exitUp.run(); return true; }
+        if (!(button.getParent() instanceof LinearLayout)) {
             return false;
         }
-        if (target >= rows.size()) return true;
+        final LinearLayout box = (LinearLayout) button.getParent();
+        View row = button;
+        while (row.getParent() instanceof View && !(row.getParent() instanceof RecyclerView)) {
+            row = (View) row.getParent();
+        }
+        if (!(row.getParent() instanceof RecyclerView)) {
+            return false;
+        }
+        final RecyclerView list = (RecyclerView) row.getParent();
+        int position = list.getChildAdapterPosition(row);
+        if (position < 0) {
+            return false;
+        }
+
+        int target = position + direction;
+        while (target >= 0 && target < rows.size() && !(rows.get(target) instanceof Match)) {
+            target += direction;
+        }
+        if (target < 0) {
+            if (exitUp != null) {
+                exitUp.run();
+                return true;
+            }
+            return false;
+        }
+        if (target >= rows.size()) {
+            return true;
+        }
+
         final int wanted = target;
         final int index = box.indexOfChild(button);
         RecyclerView.ViewHolder visible = list.findViewHolderForAdapterPosition(wanted);
@@ -237,14 +280,19 @@ public class MatchAdapter extends RecyclerView.Adapter<RecyclerView.ViewHolder> 
             return true;
         }
         RecyclerView.LayoutManager manager = list.getLayoutManager();
-        if (manager instanceof LinearLayoutManager) ((LinearLayoutManager) manager).scrollToPositionWithOffset(wanted, 0);
-        else list.scrollToPosition(wanted);
+        if (manager instanceof LinearLayoutManager) {
+            ((LinearLayoutManager) manager).scrollToPositionWithOffset(wanted, 0);
+        } else {
+            list.scrollToPosition(wanted);
+        }
         focusRow(list, wanted, index, 0);
         return true;
     }
 
     private boolean isFullyVisible(RecyclerView list, View view) {
-        return view.getTop() >= list.getPaddingTop() && view.getBottom() <= (list.getHeight() - list.getPaddingBottom());
+        int top = list.getPaddingTop();
+        int bottom = list.getHeight() - list.getPaddingBottom();
+        return view.getTop() >= top && view.getBottom() <= bottom;
     }
 
     private void focusRow(final RecyclerView list, final int position, final int index, final int attempt) {
@@ -254,45 +302,71 @@ public class MatchAdapter extends RecyclerView.Adapter<RecyclerView.ViewHolder> 
                 RecyclerView.ViewHolder holder = list.findViewHolderForAdapterPosition(position);
                 View row = holder == null ? null : holder.itemView;
                 if (row == null) {
-                    if (attempt < 6) focusRow(list, position, index, attempt + 1);
+                    if (attempt < 6) {
+                        focusRow(list, position, index, attempt + 1);
+                    }
                     return;
                 }
                 View signals = row.findViewById(R.id.match_signals);
-                if (signals instanceof LinearLayout) {
-                    LinearLayout group = (LinearLayout) signals;
-                    if (group.getChildCount() > 0) group.getChildAt(Math.min(index, group.getChildCount() - 1)).requestFocus();
+                if (!(signals instanceof LinearLayout)) {
+                    return;
                 }
+                LinearLayout group = (LinearLayout) signals;
+                if (group.getChildCount() == 0) {
+                    return;
+                }
+                group.getChildAt(Math.min(index, group.getChildCount() - 1)).requestFocus();
             }
         }, attempt == 0 ? 0 : 24);
     }
 
     private void bindSignalButton(TextView button, Channel channel) {
         button.setTag(channel);
-        button.setText("▶  " + channel.name);
+        button.setText("\u25b6  " + channel.name);
     }
 
-    private void paintCrest(Context context, final ImageView view, String url, String colorHex) {
-        view.setTag(url);
-        int color = 0xFF242E40;
-        try { color = android.graphics.Color.parseColor(colorHex); } catch (Exception e) {}
-        setCircleColor(view, color);
-        if (url != null && !url.isEmpty()) {
-            Glide.with(context).load(url).dontAnimate().diskCacheStrategy(DiskCacheStrategy.ALL).into(view);
+    private void paintCrest(Context context, final ImageView view, Team team) {
+        final String tag = team.logo;
+        view.setTag(tag);
+        setCircleColor(view, context.getResources().getColor(R.color.card_focused));
+
+        if (team.hasLogo()) {
+            Glide.with(context)
+                    .load(team.logo)
+                    .dontAnimate()
+                    .diskCacheStrategy(DiskCacheStrategy.ALL)
+                    .transform(new CrestTransform())
+                    .into(view);
         } else {
             view.setImageDrawable(null);
         }
+
+        CrestColors.resolve(context, team.logo, team.color, new CrestColors.Callback() {
+            @Override
+            public void onColor(int color) {
+                Object current = view.getTag();
+                boolean same = tag == null ? current == null : tag.equals(current);
+                if (same) {
+                    setCircleColor(view, color);
+                }
+            }
+        });
     }
 
     private static void setCircleColor(ImageView view, int color) {
-        Drawable bg = view.getBackground();
-        if (bg instanceof GradientDrawable) {
-            ((GradientDrawable) bg).setColor(color);
-        } else {
-            GradientDrawable shape = new GradientDrawable();
-            shape.setShape(GradientDrawable.OVAL);
-            shape.setColor(color);
-            view.setBackground(shape);
+        Drawable background = view.getBackground();
+        if (background instanceof GradientDrawable) {
+            ((GradientDrawable) background).setColor(color);
+            return;
         }
+        view.setBackground(crestCircle(color));
+    }
+
+    private static GradientDrawable crestCircle(int color) {
+        GradientDrawable shape = new GradientDrawable();
+        shape.setShape(GradientDrawable.OVAL);
+        shape.setColor(color);
+        return shape;
     }
 
     private int dp(Context context, int value) {
@@ -301,13 +375,21 @@ public class MatchAdapter extends RecyclerView.Adapter<RecyclerView.ViewHolder> 
 
     static class SectionHolder extends RecyclerView.ViewHolder {
         final TextView title;
-        SectionHolder(View view) { super(view); title = view.findViewById(R.id.section_title); }
+
+        SectionHolder(View view) {
+            super(view);
+            title = view.findViewById(R.id.section_title);
+        }
     }
 
     static class MatchHolder extends RecyclerView.ViewHolder {
-        final TextView time, home, away;
-        final ImageView homeCrest, awayCrest;
+        final TextView time;
+        final TextView home;
+        final TextView away;
+        final ImageView homeCrest;
+        final ImageView awayCrest;
         final LinearLayout signals;
+
         MatchHolder(View view) {
             super(view);
             time = view.findViewById(R.id.match_time);
