@@ -353,7 +353,7 @@ public class MatchAdapter extends RecyclerView.Adapter<RecyclerView.ViewHolder> 
     private void bindSignalButton(TextView button, Channel channel) {
         button.setTag(channel);
         // La senal recomendada (4) se marca con una estrella.
-        boolean recommended = Names.isRecommended(channel);
+        boolean recommended = Names.isPreferred(channel);
         button.setText((recommended ? "\u2605  " : "\u25b6  ") + channel.name);
     }
 
@@ -520,7 +520,7 @@ public class MatchAdapter extends RecyclerView.Adapter<RecyclerView.ViewHolder> 
                 if (first == null) {
                     first = child;
                 }
-                if (Names.isRecommended((Channel) child.getTag())) {
+                if (Names.isPreferred((Channel) child.getTag())) {
                     return child;
                 }
             }
