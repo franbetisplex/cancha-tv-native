@@ -180,7 +180,7 @@ public class MatchAdapter extends RecyclerView.Adapter<RecyclerView.ViewHolder> 
         LinearLayout.LayoutParams params = new LinearLayout.LayoutParams(
                 LinearLayout.LayoutParams.WRAP_CONTENT,
                 dp(context, 40));
-        params.setMargins(0, 0, dp(context, 8), 0);
+        params.setMargins(0, 0, 0, dp(context, 6));
         button.setLayoutParams(params);
 
         button.setTextColor(context.getColorStateList(R.color.signal_text));
@@ -195,10 +195,10 @@ public class MatchAdapter extends RecyclerView.Adapter<RecyclerView.ViewHolder> 
                     return false;
                 }
                 if (keyCode == KeyEvent.KEYCODE_DPAD_DOWN) {
-                    return moveRow(view, 1);
+                    return moveSignal(view, 1);
                 }
                 if (keyCode == KeyEvent.KEYCODE_DPAD_UP) {
-                    return moveRow(view, -1);
+                    return moveSignal(view, -1);
                 }
                 return false;
             }
@@ -218,6 +218,20 @@ public class MatchAdapter extends RecyclerView.Adapter<RecyclerView.ViewHolder> 
             }
         });
         return button;
+    }
+
+    // Las senales van una debajo de otra: arriba/abajo pasa a la siguiente senal
+    // y, si ya no hay mas, salta al partido de arriba o de abajo.
+    private boolean moveSignal(View button, int direction) {
+        if (button.getParent() instanceof LinearLayout) {
+            LinearLayout box = (LinearLayout) button.getParent();
+            int index = box.indexOfChild(button) + direction;
+            if (index >= 0 && index < box.getChildCount()) {
+                box.getChildAt(index).requestFocus();
+                return true;
+            }
+        }
+        return moveRow(button, direction);
     }
 
     // Arriba/abajo salta a la fila siguiente sin perder el boton en el que estabas.
