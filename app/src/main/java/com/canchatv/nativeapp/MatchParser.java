@@ -5,6 +5,9 @@ import org.json.JSONObject;
 
 import java.text.Normalizer;
 import java.util.ArrayList;
+import java.util.Arrays;
+import java.util.Collections;
+import java.util.Comparator;
 import java.util.List;
 
 public class MatchParser {
@@ -16,6 +19,31 @@ public class MatchParser {
     };
 
     private static final String[] BLOCKED = {"concacaf", "femenin", "women", "juvenil", "infantil"};
+
+    // Orden de las competiciones en la agenda: las de siempre primero.
+    private static final List<String> PRIORITY = Arrays.asList(
+            "la liga ea sports", "laliga ea sports", "laliga hypermotion",
+            "champions league", "europa league", "conference league", "copa del rey");
+
+    // Competicion, despues fecha y despues hora.
+    private static final Comparator<Match> ORDER = new Comparator<Match>() {
+        @Override
+        public int compare(Match a, Match b) {
+            int byRank = Integer.compare(rank(a.competition), rank(b.competition));
+            if (byRank != 0) {
+                return byRank;
+            }
+            int byName = normalize(a.competition).compareTo(normalize(b.competition));
+            if (byName != 0) {
+                return byName;
+            }
+            int byDate = a.start.compareTo(b.start);
+            if (byDate != 0) {
+                return byDate;
+            }
+            return a.time.compareTo(b.time);
+        }
+    };
 
     public static List<Match> parse(String body) throws Exception {
         List<Match> matches = new ArrayList<>();
@@ -38,6 +66,7 @@ public class MatchParser {
             Match match = new Match();
             match.competition = competition;
             match.time = item.optString("time");
+            match.start = item.optString("start");
             match.home = team(item.optJSONObject("home"));
             match.away = team(item.optJSONObject("away"));
 
@@ -52,6 +81,7 @@ public class MatchParser {
             matches.add(match);
         }
 
+        Collections.sort(matches, ORDER);
         return matches;
     }
 
@@ -82,6 +112,16 @@ public class MatchParser {
             }
         }
         return false;
+    }
+
+    private static int rank(String competition) {
+        String text = normalize(competition);
+        for (int i = 0; i < PRIORITY.size(); i += 1) {
+            if (text.contains(PRIORITY.get(i))) {
+                return i;
+            }
+        }
+        return PRIORITY.size();
     }
 
     private static String normalize(String value) {
