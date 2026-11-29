@@ -49,8 +49,8 @@ public class MatchAdapter extends RecyclerView.Adapter<RecyclerView.ViewHolder> 
         signalCache.clear();
         String section = "";
         for (Match match : matches) {
-            if (!match.competitionName.equals(section)) {
-                section = match.competitionName;
+            if (!match.getCompetitionName().equals(section)) {
+                section = match.getCompetitionName();
                 rows.add(section);
             }
             rows.add(match);
@@ -94,12 +94,12 @@ public class MatchAdapter extends RecyclerView.Adapter<RecyclerView.ViewHolder> 
     private void bindMatch(MatchHolder holder, Match match) {
         Context context = holder.itemView.getContext();
 
-        holder.time.setText(match.matchTime);
-        holder.home.setText(match.homeTeam.name);
-        holder.away.setText(match.awayTeam.name);
+        holder.time.setText(match.getMatchTime());
+        holder.home.setText(match.getHomeTeam().name);
+        holder.away.setText(match.getAwayTeam().name);
 
-        paintCrest(context, holder.homeCrest, match.homeTeam);
-        paintCrest(context, holder.awayCrest, match.awayTeam);
+        paintCrest(context, holder.homeCrest, match.getHomeTeam());
+        paintCrest(context, holder.awayCrest, match.getAwayTeam());
 
         bindSignals(context, holder.signals, signalsFor(match));
     }
@@ -134,7 +134,7 @@ public class MatchAdapter extends RecyclerView.Adapter<RecyclerView.ViewHolder> 
     }
 
     private List<Channel> signalsFor(Match match) {
-        String key = match.homeTeam.name + "|" + match.awayTeam.name + "|" + match.matchTime;
+        String key = match.getHomeTeam().name + "|" + match.getAwayTeam().name + "|" + match.getMatchTime();
         List<Channel> cached = signalCache.get(key);
         if (cached != null) {
             return cached;
