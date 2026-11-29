@@ -473,12 +473,15 @@ public class MatchAdapter extends RecyclerView.Adapter<RecyclerView.ViewHolder> 
                     if (event.getAction() != KeyEvent.ACTION_DOWN) {
                         return false;
                     }
-                    if (keyCode == KeyEvent.KEYCODE_DPAD_RIGHT) {
+                    // Abajo o derecha entra en las senales del partido; si no hay
+                    // ninguna, abajo sigue bajando de partido.
+                    if (keyCode == KeyEvent.KEYCODE_DPAD_RIGHT || keyCode == KeyEvent.KEYCODE_DPAD_DOWN) {
                         View signal = firstSignal();
                         if (signal != null) {
                             signal.requestFocus();
+                            return true;
                         }
-                        return true;
+                        return keyCode == KeyEvent.KEYCODE_DPAD_RIGHT;
                     }
                     // A la izquierda del partido no hay nada: el foco se queda.
                     return keyCode == KeyEvent.KEYCODE_DPAD_LEFT;
