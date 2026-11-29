@@ -464,6 +464,64 @@ public class MatchAdapter extends RecyclerView.Adapter<RecyclerView.ViewHolder> 
             homeCrest = view.findViewById(R.id.match_home_crest);
             awayCrest = view.findViewById(R.id.match_away_crest);
             signals = view.findViewById(R.id.match_signals);
+
+            // Mando: DERECHA entra en las senales del partido (izquierda/derecha se
+            // mueve entre ellas) y OK abre la recomendada. Arriba/abajo cambia de partido.
+            view.setOnKeyListener(new View.OnKeyListener() {
+                @Override
+                public boolean onKey(View card, int keyCode, KeyEvent event) {
+                    if (event.getAction() != KeyEvent.ACTION_DOWN) {
+                        return false;
+                    }
+                    if (keyCode == KeyEvent.KEYCODE_DPAD_RIGHT) {
+                        View signal = firstSignal();
+                        if (signal != null) {
+                            signal.requestFocus();
+                        }
+                        return true;
+                    }
+                    // A la izquierda del partido no hay nada: el foco se queda.
+                    return keyCode == KeyEvent.KEYCODE_DPAD_LEFT;
+                }
+            });
+            view.setOnClickListener(new View.OnClickListener() {
+                @Override
+                public void onClick(View card) {
+                    View signal = recommendedSignal();
+                    if (signal != null) {
+                        signal.performClick();
+                    }
+                }
+            });
+        }
+
+        // Senales de verdad: el texto "Sin senal" no se puede enfocar.
+        View firstSignal() {
+            for (int i = 0; i < signals.getChildCount(); i += 1) {
+                View child = signals.getChildAt(i);
+                if (child.getTag() instanceof Channel) {
+                    return child;
+                }
+            }
+            return null;
+        }
+
+        // La que el proveedor marca como recomendada (estrella); si no hay, la primera.
+        View recommendedSignal() {
+            View first = null;
+            for (int i = 0; i < signals.getChildCount(); i += 1) {
+                View child = signals.getChildAt(i);
+                if (!(child.getTag() instanceof Channel)) {
+                    continue;
+                }
+                if (first == null) {
+                    first = child;
+                }
+                if (Names.isRecommended((Channel) child.getTag())) {
+                    return child;
+                }
+            }
+            return first;
         }
     }
 }
