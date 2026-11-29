@@ -171,18 +171,19 @@ public class MatchAdapter extends RecyclerView.Adapter<RecyclerView.ViewHolder> 
 
     private TextView createSignalButton(Context context) {
         TextView button = new TextView(context);
-        button.setTextSize(14);
+        button.setTextSize(13);
+        button.setLetterSpacing(0.02f);
         button.setTypeface(Typeface.DEFAULT_BOLD);
         button.setGravity(Gravity.CENTER);
-        button.setPadding(dp(context, 16), 0, dp(context, 16), 0);
+        button.setPadding(dp(context, 18), 0, dp(context, 18), 0);
 
         LinearLayout.LayoutParams params = new LinearLayout.LayoutParams(
                 LinearLayout.LayoutParams.WRAP_CONTENT,
-                dp(context, 44));
+                dp(context, 40));
         params.setMargins(0, 0, dp(context, 8), 0);
         button.setLayoutParams(params);
 
-        button.setTextColor(context.getResources().getColor(R.color.text_primary));
+        button.setTextColor(context.getColorStateList(R.color.signal_text));
         button.setBackgroundResource(R.drawable.signal_background);
         button.setFocusable(true);
         button.setFocusableInTouchMode(true);
