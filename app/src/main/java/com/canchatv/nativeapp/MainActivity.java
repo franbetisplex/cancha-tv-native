@@ -57,6 +57,7 @@ public class MainActivity extends Activity {
     private String channelsStatus = "";
     private boolean guideLoading = false;
     private boolean guideLoaded = false;
+    private long guideLoadedAt = 0;
     private long lastLoad = 0;
     private int lastIndex = 0;
 
@@ -76,7 +77,7 @@ public class MainActivity extends Activity {
 
         matchesList.setLayoutManager(new LinearLayoutManager(this));
         guideList.setLayoutManager(new LinearLayoutManager(this));
-        channelsGrid.setLayoutManager(new GridLayoutManager(this, 4));
+        channelsGrid.setLayoutManager(new LinearLayoutManager(this));
 
         // Sin animaciones al refrescar: la lista no parpadea ni pierde el foco.
         matchesList.setItemAnimator(null);
@@ -218,6 +219,10 @@ public class MainActivity extends Activity {
         status.setText(statusForTab());
 
         if (which == TAB_GUIDE || which == TAB_CHANNELS) {
+            // La guia se refresca sola al abrirla: AHORA y DESPUES siempre al dia.
+            if (System.currentTimeMillis() - guideLoadedAt > 2L * 60 * 1000) {
+                guideLoaded = false;
+            }
             loadGuide();
         }
 
@@ -291,6 +296,43 @@ public class MainActivity extends Activity {
         focusAt(grid, target);
     }
 
+    // Refresca una lista sin que el scroll ni el foco den un salto.
+    private void refreshList(RecyclerView list, Runnable change) {
+        RecyclerView.LayoutManager manager = list.getLayoutManager();
+        int first = -1;
+        int offset = 0;
+        if (manager instanceof LinearLayoutManager) {
+            LinearLayoutManager linear = (LinearLayoutManager) manager;
+            first = linear.findFirstVisibleItemPosition();
+            View view = first < 0 ? null : linear.findViewByPosition(first);
+            offset = view == null ? 0 : view.getTop() - list.getPaddingTop();
+        }
+        int index = focusedIndex(list);
+        change.run();
+        if (first >= 0 && manager instanceof LinearLayoutManager) {
+            ((LinearLayoutManager) manager).scrollToPositionWithOffset(first, offset);
+        }
+        if (index >= 0) {
+            restoreFocus(list, index);
+        }
+    }
+
+    // Fuera los canales de LaLiga TV Bar: no se quieren en la lista.
+    private static List<Channel> withoutBlocked(List<Channel> list) {
+        if (list == null) {
+            return null;
+        }
+        List<Channel> kept = new ArrayList<>();
+        for (Channel channel : list) {
+            String flat = Names.normalize(channel.name).replace(" ", "");
+            if (flat.contains("liga") && (flat.contains("bar") || flat.contains("b4r"))) {
+                continue;
+            }
+            kept.add(channel);
+        }
+        return kept;
+    }
+
     // Posicion del elemento de la lista al que pertenece una vista enfocada.
     private int indexOf(RecyclerView grid, View view) {
         if (grid == null || view == null) {
@@ -334,13 +376,14 @@ public class MainActivity extends Activity {
                         if (data == null || data.isEmpty()) {
                             matchesStatus = message == null ? getString(R.string.no_matches) : getString(R.string.load_error, message);
                         } else {
-                            int index = focusedIndex(matchesList);
                             matches.clear();
                             matches.addAll(data);
-                            matchesAdapter.setMatches(matches);
-                            if (index >= 0) {
-                                restoreFocus(matchesList, index);
-                            }
+                            refreshList(matchesList, new Runnable() {
+                                @Override
+                                public void run() {
+                                    matchesAdapter.setMatches(matches);
+                                }
+                            });
                             matchesStatus = withStamp(getString(R.string.match_count, data.size()));
                         }
                         finishLoading();
@@ -363,7 +406,7 @@ public class MainActivity extends Activity {
                 List<Channel> result = null;
                 String failure = null;
                 try {
-                    result = M3uParser.parse(Http.get(Config.STREAMS_URL));
+                    result = withoutBlocked(M3uParser.parse(Http.get(Config.STREAMS_URL)));
                 } catch (Exception error) {
                     failure = error.getMessage();
                 }
@@ -377,18 +420,20 @@ public class MainActivity extends Activity {
                         if (data == null || data.isEmpty()) {
                             channelsStatus = message == null ? getString(R.string.no_channels) : getString(R.string.load_error, message);
                         } else {
-                            int index = focusedIndex(channelsGrid);
-                            int matchIndex = focusedIndex(matchesList);
                             channels.clear();
                             channels.addAll(data);
-                            channelsAdapter.notifyDataSetChanged();
-                            if (index >= 0) {
-                                restoreFocus(channelsGrid, index);
-                            }
-                            matchesAdapter.setMatches(matches);
-                            if (matchIndex >= 0) {
-                                restoreFocus(matchesList, matchIndex);
-                            }
+                            refreshList(channelsGrid, new Runnable() {
+                                @Override
+                                public void run() {
+                                    channelsAdapter.notifyDataSetChanged();
+                                }
+                            });
+                            refreshList(matchesList, new Runnable() {
+                                @Override
+                                public void run() {
+                                    matchesAdapter.setMatches(matches);
+                                }
+                            });
                             if (tab == TAB_GUIDE) {
                                 loadGuide();
                             }
@@ -459,20 +504,29 @@ public class MainActivity extends Activity {
                         } else {
                             int index = focusedIndex(guideList);
                             guideLoaded = true;
+                            guideLoadedAt = System.currentTimeMillis();
                             guide.clear();
                             guide.addAll(data);
-                            guideAdapter.notifyDataSetChanged();
                             nowTitles.clear();
                             for (GuideEntry entry : data) {
                                 if (entry.now != null) {
                                     nowTitles.put(EpgLoader.key(entry.channel), entry.now.title);
                                 }
                             }
-                            channelsAdapter.notifyDataSetChanged();
+                            refreshList(guideList, new Runnable() {
+                                @Override
+                                public void run() {
+                                    guideAdapter.notifyDataSetChanged();
+                                }
+                            });
+                            refreshList(channelsGrid, new Runnable() {
+                                @Override
+                                public void run() {
+                                    channelsAdapter.notifyDataSetChanged();
+                                }
+                            });
                             guideStatus = withStamp(getString(R.string.guide_count, data.size()));
-                            if (index >= 0) {
-                                restoreFocus(guideList, index);
-                            } else if (tab == TAB_GUIDE) {
+                            if (index < 0 && tab == TAB_GUIDE) {
                                 focusFirst(guideList);
                             }
                         }
