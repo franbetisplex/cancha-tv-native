@@ -3,8 +3,15 @@ package com.canchatv.nativeapp;
 import java.text.Normalizer;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Map;
+import java.util.concurrent.ConcurrentHashMap;
 
 public class Names {
+
+    // Normalizar con regex es caro y los mismos canales se cruzan en cada partido:
+    // se guarda el resultado para que el scroll no repita el trabajo.
+    private static final Map<String, List<String>> WORDS = new ConcurrentHashMap<>();
+    private static final Map<String, Boolean> HD = new ConcurrentHashMap<>();
 
     public static String normalize(String value) {
         String text = value == null ? "" : value;
@@ -27,16 +34,29 @@ public class Names {
 
     // Calidad alta: entre varias senales iguales se queda la ultima que la tenga.
     private static boolean hasHd(String value) {
-        return normalize(value).matches(".*\\b(fhd|uhd|hd|4k|hdr)\\b.*");
+        String key = value == null ? "" : value;
+        Boolean cached = HD.get(key);
+        if (cached != null) {
+            return cached;
+        }
+        boolean result = normalize(key).matches(".*\\b(fhd|uhd|hd|4k|hdr)\\b.*");
+        HD.put(key, result);
+        return result;
     }
 
     private static List<String> words(String value) {
+        String key = value == null ? "" : value;
+        List<String> cached = WORDS.get(key);
+        if (cached != null) {
+            return cached;
+        }
         List<String> list = new ArrayList<>();
-        for (String word : clean(value).split(" ")) {
+        for (String word : clean(key).split(" ")) {
             if (!word.isEmpty()) {
                 list.add(word);
             }
         }
+        WORDS.put(key, list);
         return list;
     }
 
