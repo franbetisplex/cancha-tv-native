@@ -185,19 +185,16 @@ public class MainActivity extends Activity {
         return tab == TAB_CHANNELS ? tabChannels : tabMatches;
     }
 
-    // Mando: izquierda/derecha no sacan el foco de las listas y ARRIBA desde el
-    // primer elemento vuelve a la pestana activa.
+    // Mando: ARRIBA desde el primer elemento vuelve a la pestana activa.
     @Override
     public boolean dispatchKeyEvent(KeyEvent event) {
         if (event.getAction() == KeyEvent.ACTION_DOWN) {
             View focus = getCurrentFocus();
             int index = indexOf(visibleList(), focus);
+            // Izquierda/derecha se deja a la lista: en canales sirve para pasar de
+            // canal en canal dentro de la fila.
             if (focus != null && index >= 0 && tab != TAB_MATCHES) {
-                int code = event.getKeyCode();
-                if (code == KeyEvent.KEYCODE_DPAD_LEFT || code == KeyEvent.KEYCODE_DPAD_RIGHT) {
-                    return true;
-                }
-                if (code == KeyEvent.KEYCODE_DPAD_UP && index == 0) {
+                if (event.getKeyCode() == KeyEvent.KEYCODE_DPAD_UP && index == 0) {
                     activeTab().requestFocus();
                     return true;
                 }
