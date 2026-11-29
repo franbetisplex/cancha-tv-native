@@ -7,15 +7,22 @@ import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
 public class MainActivity extends Activity {
-    // ... (rest of class implementation)
+    public static class Match {
+        public String time;
+        public Team home;
+        public Team away;
+        public List<Signal> signals;
+    }
+    public static class Team { public String name; public String logo; }
+    public static class Signal { public String name; public String url; public String id; }
 
     private Match processMatchSignals(Match match) {
         if (match.signals == null || match.signals.isEmpty()) return match;
         
-        Map<String, Match.Signal> filtered = new HashMap<>();
-        Pattern pattern = Pattern.compile("(.*?)(\\d+)$");
+        Map<String, Signal> filtered = new HashMap<>();
+        Pattern pattern = Pattern.compile("(.*?)([\\d]+)$");
 
-        for (Match.Signal s : match.signals) {
+        for (Signal s : match.signals) {
             Matcher m = pattern.matcher(s.name.trim());
             String baseName = m.find() ? m.group(1).trim() : s.name.trim();
             int number = m.find() ? Integer.parseInt(m.group(2)) : 0;
@@ -29,10 +36,8 @@ public class MainActivity extends Activity {
     }
 
     private int getNumberFromName(String name) {
-        Pattern p = Pattern.compile("(\\d+)$");
+        Pattern p = Pattern.compile("([\\d]+)$");
         Matcher m = p.matcher(name.trim());
         return m.find() ? Integer.parseInt(m.group(1)) : 0;
     }
-    
-    // ... (rest of methods)
 }
