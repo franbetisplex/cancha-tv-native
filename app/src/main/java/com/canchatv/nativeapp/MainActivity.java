@@ -85,6 +85,12 @@ public class MainActivity extends Activity {
         channelsGrid.setItemAnimator(null);
 
         matchesAdapter = new MatchAdapter(channels);
+        matchesAdapter.setOnExitUp(new Runnable() {
+            @Override
+            public void run() {
+                tabMatches.requestFocus();
+            }
+        });
         channelsAdapter = new ChannelAdapter(channels, nowTitles);
         guideAdapter = new GuideAdapter(guide);
         matchesList.setAdapter(matchesAdapter);
