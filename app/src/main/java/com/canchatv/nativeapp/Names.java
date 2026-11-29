@@ -13,6 +13,9 @@ public class Names {
     private static final Map<String, List<String>> WORDS = new ConcurrentHashMap<>();
     private static final Map<String, Boolean> HD = new ConcurrentHashMap<>();
 
+    // La senal que el proveedor marca como recomendada.
+    public static final int RECOMMENDED = 4;
+
     public static String normalize(String value) {
         String text = value == null ? "" : value;
         text = Normalizer.normalize(text, Normalizer.Form.NFD)
@@ -64,6 +67,50 @@ public class Names {
         return !inner.isEmpty() && outer.containsAll(inner);
     }
 
+    // Numero de senal del nombre: "M+ LaLiga HD Senal 4" -> 4. -1 si no es una senal.
+    private static int variant(List<String> tokens) {
+        int index = tokens.indexOf("senal");
+        if (index < 0) {
+            return -1;
+        }
+        if (index + 1 >= tokens.size()) {
+            return 0;
+        }
+        try {
+            return Integer.parseInt(tokens.get(index + 1));
+        } catch (Exception error) {
+            return 0;
+        }
+    }
+
+    public static boolean isRecommended(Channel channel) {
+        return channel != null && variant(words(channel.name)) == RECOMMENDED;
+    }
+
+    // Cuanto se parece un canal de la lista a la senal que pide el partido.
+    // La senal recomendada (4) gana siempre que exista; despues, el nombre exacto.
+    private static int rank(List<String> candidate, List<String> target, String name) {
+        boolean same = candidate.equals(target);
+        if (!same && !inside(candidate, target) && !inside(target, candidate)) {
+            return -1;
+        }
+        int number = variant(candidate);
+        int score;
+        if (number == RECOMMENDED) {
+            score = 200;
+        } else if (same) {
+            score = 100;
+        } else if (number > 0) {
+            score = 60;
+        } else {
+            score = 50;
+        }
+        if (hasHd(name)) {
+            score += 5;
+        }
+        return score;
+    }
+
     // Devuelve el canal de la lista M3U que corresponde al partido, o null si no esta.
     public static Channel match(String signal, List<Channel> channels) {
         List<String> target = words(signal);
@@ -71,34 +118,19 @@ public class Names {
             return null;
         }
 
-        Channel exact = null;
-        Channel partial = null;
-
+        Channel best = null;
+        int bestScore = -1;
         for (Channel channel : channels) {
             if (channel == null || channel.url == null || channel.url.isEmpty()) {
                 continue;
             }
-            List<String> candidate = words(channel.name);
-            if (candidate.isEmpty()) {
-                continue;
-            }
-
-            boolean same = candidate.equals(target);
-            if (!same && !inside(candidate, target) && !inside(target, candidate)) {
-                continue;
-            }
-
-            Channel current = same ? exact : partial;
-            if (current == null || hasHd(channel.name) || !hasHd(current.name)) {
-                if (same) {
-                    exact = channel;
-                } else {
-                    partial = channel;
-                }
+            int score = rank(words(channel.name), target, channel.name);
+            if (score > bestScore) {
+                bestScore = score;
+                best = channel;
             }
         }
-
-        return exact != null ? exact : partial;
+        return best;
     }
 
     public static String find(String signal, List<Channel> channels) {

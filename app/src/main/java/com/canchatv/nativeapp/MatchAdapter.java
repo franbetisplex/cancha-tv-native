@@ -33,7 +33,9 @@ public class MatchAdapter extends RecyclerView.Adapter<RecyclerView.ViewHolder> 
 
     private final List<Channel> channels;
     private final List<Object> rows = new ArrayList<>();
+    // Senales ya cruzadas con la lista M3U: no se recalculan en cada movimiento del mando.
     private final Map<String, List<Channel>> signalCache = new ConcurrentHashMap<>();
+    // Arriba del primer partido: el foco vuelve a la pestana PARTIDOS.
     private Runnable exitUp;
 
     public MatchAdapter(List<Channel> channels) {
@@ -44,17 +46,19 @@ public class MatchAdapter extends RecyclerView.Adapter<RecyclerView.ViewHolder> 
         exitUp = action;
     }
 
+    // Los partidos van agrupados por competicion, como en la web.
     public void setMatches(List<Match> matches) {
         rows.clear();
         signalCache.clear();
         String section = "";
         for (Match match : matches) {
-            if (!match.competitionName.equals(section)) {
-                section = match.competitionName;
+            if (!match.competition.equals(section)) {
+                section = match.competition;
                 rows.add(section);
             }
             rows.add(match);
         }
+        // El cruce de senales se hace aqui, una sola vez, y no mientras se baja por la lista.
         for (Match match : matches) {
             signalsFor(match);
         }
@@ -94,12 +98,13 @@ public class MatchAdapter extends RecyclerView.Adapter<RecyclerView.ViewHolder> 
     private void bindMatch(MatchHolder holder, Match match) {
         Context context = holder.itemView.getContext();
 
-        holder.time.setText(match.matchTime);
-        holder.home.setText(match.homeTeam.name);
-        holder.away.setText(match.awayTeam.name);
+        holder.time.setText(match.time);
+        bindScore(holder.score, match);
+        holder.home.setText(match.home.name);
+        holder.away.setText(match.away.name);
 
-        paintCrest(context, holder.homeCrest, match.homeTeam);
-        paintCrest(context, holder.awayCrest, match.awayTeam);
+        paintCrest(context, holder.homeCrest, match.home);
+        paintCrest(context, holder.awayCrest, match.away);
 
         bindSignals(context, holder.signals, signalsFor(match));
     }
@@ -115,6 +120,7 @@ public class MatchAdapter extends RecyclerView.Adapter<RecyclerView.ViewHolder> 
             return;
         }
 
+        // Se reaprovechan los botones que ya existen en la fila.
         for (int index = 0; index < list.size(); index++) {
             TextView button;
             if (index < box.getChildCount() && box.getChildAt(index).getTag() instanceof Channel) {
@@ -134,7 +140,7 @@ public class MatchAdapter extends RecyclerView.Adapter<RecyclerView.ViewHolder> 
     }
 
     private List<Channel> signalsFor(Match match) {
-        String key = match.homeTeam.name + "|" + match.awayTeam.name + "|" + match.matchTime;
+        String key = match.home.name + "|" + match.away.name + "|" + match.time;
         List<Channel> cached = signalCache.get(key);
         if (cached != null) {
             return cached;
@@ -154,6 +160,7 @@ public class MatchAdapter extends RecyclerView.Adapter<RecyclerView.ViewHolder> 
         return resolved;
     }
 
+    // Canal de la lista M3U que corresponde a la senal del partido.
     private Channel resolve(TvChannel channel) {
         String label = channel.label == null ? "" : channel.label.trim();
         String name = channel.channelName == null ? "" : channel.channelName.trim();
@@ -207,7 +214,8 @@ public class MatchAdapter extends RecyclerView.Adapter<RecyclerView.ViewHolder> 
                 if (keyCode == KeyEvent.KEYCODE_DPAD_UP) {
                     return moveSignal(view, -1);
                 }
-                return false;
+                // Izquierda/derecha: el foco se queda donde esta (no salta a las pestanas).
+                return keyCode == KeyEvent.KEYCODE_DPAD_LEFT || keyCode == KeyEvent.KEYCODE_DPAD_RIGHT;
             }
         });
         button.setOnClickListener(new View.OnClickListener() {
@@ -227,6 +235,8 @@ public class MatchAdapter extends RecyclerView.Adapter<RecyclerView.ViewHolder> 
         return button;
     }
 
+    // Las senales van una debajo de otra: arriba/abajo pasa a la siguiente senal
+    // y, si ya no hay mas, salta al partido de arriba o de abajo.
     private boolean moveSignal(View button, int direction) {
         if (button.getParent() instanceof LinearLayout) {
             LinearLayout box = (LinearLayout) button.getParent();
@@ -239,6 +249,7 @@ public class MatchAdapter extends RecyclerView.Adapter<RecyclerView.ViewHolder> 
         return moveRow(button, direction);
     }
 
+    // Arriba/abajo salta a la fila siguiente sin perder el boton en el que estabas.
     private boolean moveRow(View button, int direction) {
         if (!(button.getParent() instanceof LinearLayout)) {
             return false;
@@ -258,7 +269,8 @@ public class MatchAdapter extends RecyclerView.Adapter<RecyclerView.ViewHolder> 
         }
 
         int target = position + direction;
-        while (target >= 0 && target < rows.size() && !(rows.get(target) instanceof Match)) {
+        // Los partidos sin senal no se pueden enfocar: se saltan.
+        while (target >= 0 && target < rows.size() && !hasSignals(target)) {
             target += direction;
         }
         if (target < 0) {
@@ -276,17 +288,26 @@ public class MatchAdapter extends RecyclerView.Adapter<RecyclerView.ViewHolder> 
         final int index = box.indexOfChild(button);
         RecyclerView.ViewHolder visible = list.findViewHolderForAdapterPosition(wanted);
         if (visible != null && isFullyVisible(list, visible.itemView)) {
+            // La fila ya se ve entera: se pasa el foco sin mover la lista (nada de saltos).
             focusRow(list, wanted, index, 0);
             return true;
         }
         RecyclerView.LayoutManager manager = list.getLayoutManager();
+        // Si justo encima hay una cabecera de competicion, se deja a la vista.
+        int scrollTo = wanted > 0 && !(rows.get(wanted - 1) instanceof Match) ? wanted - 1 : wanted;
         if (manager instanceof LinearLayoutManager) {
-            ((LinearLayoutManager) manager).scrollToPositionWithOffset(wanted, 0);
+            ((LinearLayoutManager) manager).scrollToPositionWithOffset(scrollTo, 0);
         } else {
-            list.scrollToPosition(wanted);
+            list.scrollToPosition(scrollTo);
         }
         focusRow(list, wanted, index, 0);
         return true;
+    }
+
+    // La fila tarda un instante en existir tras el salto: se reintenta sin bloquear el mando.
+    private boolean hasSignals(int position) {
+        Object row = rows.get(position);
+        return row instanceof Match && !signalsFor((Match) row).isEmpty();
     }
 
     private boolean isFullyVisible(RecyclerView list, View view) {
@@ -322,7 +343,21 @@ public class MatchAdapter extends RecyclerView.Adapter<RecyclerView.ViewHolder> 
 
     private void bindSignalButton(TextView button, Channel channel) {
         button.setTag(channel);
-        button.setText(String.valueOf("\u25b6  " + channel.name));
+        // La senal recomendada (4) se marca con una estrella.
+        boolean recommended = Names.isRecommended(channel);
+        button.setText((recommended ? "\u2605  " : "\u25b6  ") + channel.name);
+    }
+
+    // Resultado del partido: en rojo mientras se esta jugando.
+    private void bindScore(TextView view, Match match) {
+        Context context = view.getContext();
+        if (match.hasScore()) {
+            view.setText(match.scoreHome + " - " + match.scoreAway);
+            view.setTextColor(context.getResources().getColor(match.isLive() ? R.color.live : R.color.text_primary));
+        } else {
+            view.setText(R.string.versus);
+            view.setTextColor(context.getResources().getColor(R.color.text_muted));
+        }
     }
 
     private void paintCrest(Context context, final ImageView view, Team team) {
@@ -353,6 +388,7 @@ public class MatchAdapter extends RecyclerView.Adapter<RecyclerView.ViewHolder> 
         });
     }
 
+    // Se reutiliza el circulo de fondo en vez de crear uno nuevo en cada fila.
     private static void setCircleColor(ImageView view, int color) {
         Drawable background = view.getBackground();
         if (background instanceof GradientDrawable) {
@@ -384,6 +420,7 @@ public class MatchAdapter extends RecyclerView.Adapter<RecyclerView.ViewHolder> 
 
     static class MatchHolder extends RecyclerView.ViewHolder {
         final TextView time;
+        final TextView score;
         final TextView home;
         final TextView away;
         final ImageView homeCrest;
@@ -393,6 +430,7 @@ public class MatchAdapter extends RecyclerView.Adapter<RecyclerView.ViewHolder> 
         MatchHolder(View view) {
             super(view);
             time = view.findViewById(R.id.match_time);
+            score = view.findViewById(R.id.match_score);
             home = view.findViewById(R.id.match_home);
             away = view.findViewById(R.id.match_away);
             homeCrest = view.findViewById(R.id.match_home_crest);

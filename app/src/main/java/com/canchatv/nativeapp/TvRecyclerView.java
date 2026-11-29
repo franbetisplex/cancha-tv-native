@@ -22,7 +22,13 @@ public class TvRecyclerView extends RecyclerView {
         if (getFocusedChild() != null) {
             return super.onRequestFocusInDescendants(direction, previouslyFocusedRect);
         }
-        View first = getChildAt(0);
-        return first != null && first.requestFocus(direction, previouslyFocusedRect);
+        // La primera fila puede ser una cabecera sin foco: se prueba con cada hijo.
+        for (int i = 0; i < getChildCount(); i++) {
+            View child = getChildAt(i);
+            if (child.requestFocus(direction, previouslyFocusedRect)) {
+                return true;
+            }
+        }
+        return false;
     }
 }

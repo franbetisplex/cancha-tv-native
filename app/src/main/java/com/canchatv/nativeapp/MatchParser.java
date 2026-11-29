@@ -12,6 +12,7 @@ import java.util.List;
 
 public class MatchParser {
 
+    // Solo estas competiciones.
     private static final String[] ALLOWED = {
             "la liga ea", "laliga ea", "hypermotion",
             "champions league", "europa league", "conference league", "copa del rey"
@@ -19,10 +20,12 @@ public class MatchParser {
 
     private static final String[] BLOCKED = {"concacaf", "femenin", "women", "juvenil", "infantil"};
 
+    // Orden de las competiciones en la agenda: las de siempre primero.
     private static final List<String> PRIORITY = Arrays.asList(
             "la liga ea sports", "laliga ea sports", "laliga hypermotion",
             "champions league", "europa league", "conference league", "copa del rey");
 
+    // Competicion, despues fecha y despues hora.
     private static final Comparator<Match> ORDER = new Comparator<Match>() {
         @Override
         public int compare(Match a, Match b) {
@@ -74,6 +77,14 @@ public class MatchParser {
                     match.channels.add(new TvChannel(channel.optString("name"), channel.optString("channel_name")));
                 }
             }
+
+            JSONObject score = item.optJSONObject("score");
+            if (score != null) {
+                match.scoreHome = score.optInt("home", -1);
+                match.scoreAway = score.optInt("away", -1);
+            }
+            match.minute = item.optInt("minute", 0);
+            match.phase = item.optString("phase", "");
 
             matches.add(match);
         }
