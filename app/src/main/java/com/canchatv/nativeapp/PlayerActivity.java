@@ -3,7 +3,6 @@ package com.canchatv.nativeapp;
 import android.app.Activity;
 import android.net.Uri;
 import android.os.Bundle;
-import android.view.View;
 import org.videolan.libvlc.LibVLC;
 import org.videolan.libvlc.Media;
 import org.videolan.libvlc.MediaPlayer;
@@ -11,6 +10,7 @@ import org.videolan.libvlc.util.VLCVideoLayout;
 import java.util.ArrayList;
 
 public class PlayerActivity extends Activity {
+    public static final String EXTRA_NAME = "name";
     public static final String EXTRA_URL = "url";
     private LibVLC libVLC;
     private MediaPlayer mediaPlayer;
@@ -20,7 +20,7 @@ public class PlayerActivity extends Activity {
     protected void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
         setContentView(R.layout.activity_player);
-        videoLayout = findViewById(R.id.video_layout);
+        videoLayout = findViewById(R.id.video_surface);
 
         ArrayList<String> options = new ArrayList<>();
         options.add("--avcodec-hw=any");
