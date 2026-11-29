@@ -195,7 +195,7 @@ public class MatchAdapter extends RecyclerView.Adapter<RecyclerView.ViewHolder> 
         LinearLayout.LayoutParams params = new LinearLayout.LayoutParams(
                 LinearLayout.LayoutParams.WRAP_CONTENT,
                 dp(context, 46));
-        params.setMargins(0, 0, 0, dp(context, 6));
+        params.setMargins(0, 0, dp(context, 8), 0);
         button.setLayoutParams(params);
 
         button.setTextColor(context.getColorStateList(R.color.signal_text));
@@ -209,14 +209,23 @@ public class MatchAdapter extends RecyclerView.Adapter<RecyclerView.ViewHolder> 
                 if (event.getAction() != KeyEvent.ACTION_DOWN) {
                     return false;
                 }
-                if (keyCode == KeyEvent.KEYCODE_DPAD_DOWN) {
-                    return moveSignal(view, 1);
+                // Las senales van en fila: izquierda/derecha pasa de una a otra.
+                if (keyCode == KeyEvent.KEYCODE_DPAD_LEFT) {
+                    moveSignal(view, -1);
+                    return true;
                 }
+                if (keyCode == KeyEvent.KEYCODE_DPAD_RIGHT) {
+                    moveSignal(view, 1);
+                    return true;
+                }
+                // Arriba/abajo cambia de partido sin perder la senal elegida.
                 if (keyCode == KeyEvent.KEYCODE_DPAD_UP) {
-                    return moveSignal(view, -1);
+                    return moveRow(view, -1);
                 }
-                // Izquierda/derecha: el foco se queda donde esta (no salta a las pestanas).
-                return keyCode == KeyEvent.KEYCODE_DPAD_LEFT || keyCode == KeyEvent.KEYCODE_DPAD_RIGHT;
+                if (keyCode == KeyEvent.KEYCODE_DPAD_DOWN) {
+                    return moveRow(view, 1);
+                }
+                return false;
             }
         });
         button.setOnClickListener(new View.OnClickListener() {
@@ -236,8 +245,7 @@ public class MatchAdapter extends RecyclerView.Adapter<RecyclerView.ViewHolder> 
         return button;
     }
 
-    // Las senales van una debajo de otra: arriba/abajo pasa a la siguiente senal
-    // y, si ya no hay mas, salta al partido de arriba o de abajo.
+    // Las senales van en fila: izquierda/derecha pasa a la senal de al lado.
     private boolean moveSignal(View button, int direction) {
         if (button.getParent() instanceof LinearLayout) {
             LinearLayout box = (LinearLayout) button.getParent();
@@ -247,7 +255,7 @@ public class MatchAdapter extends RecyclerView.Adapter<RecyclerView.ViewHolder> 
                 return true;
             }
         }
-        return moveRow(button, direction);
+        return false;
     }
 
     // Arriba/abajo salta a la fila siguiente sin perder el boton en el que estabas.
