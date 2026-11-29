@@ -283,6 +283,12 @@ public class MatchAdapter extends RecyclerView.Adapter<RecyclerView.ViewHolder> 
 
         final int wanted = target;
         final int index = box.indexOfChild(button);
+        RecyclerView.ViewHolder visible = list.findViewHolderForAdapterPosition(wanted);
+        if (visible != null && isFullyVisible(list, visible.itemView)) {
+            // La fila ya se ve entera: se pasa el foco sin mover la lista (nada de saltos).
+            focusRow(list, wanted, index, 0);
+            return true;
+        }
         RecyclerView.LayoutManager manager = list.getLayoutManager();
         if (manager instanceof LinearLayoutManager) {
             ((LinearLayoutManager) manager).scrollToPositionWithOffset(wanted, 0);
@@ -294,6 +300,12 @@ public class MatchAdapter extends RecyclerView.Adapter<RecyclerView.ViewHolder> 
     }
 
     // La fila tarda un instante en existir tras el salto: se reintenta sin bloquear el mando.
+    private boolean isFullyVisible(RecyclerView list, View view) {
+        int top = list.getPaddingTop();
+        int bottom = list.getHeight() - list.getPaddingBottom();
+        return view.getTop() >= top && view.getBottom() <= bottom;
+    }
+
     private void focusRow(final RecyclerView list, final int position, final int index, final int attempt) {
         list.postDelayed(new Runnable() {
             @Override
