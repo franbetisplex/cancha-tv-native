@@ -13,7 +13,7 @@ public class MainActivity extends Activity {
         if (match.signals == null || match.signals.isEmpty()) return match;
         
         Map<String, Match.Signal> filtered = new HashMap<>();
-        Pattern pattern = Pattern.compile("(.*?)(\d+)$");
+        Pattern pattern = Pattern.compile("(.*?)(\\d+)$");
 
         for (Match.Signal s : match.signals) {
             Matcher m = pattern.matcher(s.name.trim());
@@ -29,7 +29,7 @@ public class MainActivity extends Activity {
     }
 
     private int getNumberFromName(String name) {
-        Pattern p = Pattern.compile("(\d+)$");
+        Pattern p = Pattern.compile("(\\d+)$");
         Matcher m = p.matcher(name.trim());
         return m.find() ? Integer.parseInt(m.group(1)) : 0;
     }
