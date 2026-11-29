@@ -87,6 +87,22 @@ public class Names {
         return channel != null && variant(words(channel.name)) == RECOMMENDED;
     }
 
+    // M+ LaLiga y DAZN LaLiga: la senal buena es la 4; si no esta, la mas alta.
+    private static boolean laligaSignal(List<String> tokens) {
+        return tokens.contains("laliga") && (tokens.contains("m") || tokens.contains("dazn"));
+    }
+
+    // La senal que se abre por defecto en un partido: la 4 o, en M+ / DAZN
+    // LaLiga, la numerada que elige el buscador.
+    public static boolean isPreferred(Channel channel) {
+        if (channel == null) {
+            return false;
+        }
+        List<String> tokens = words(channel.name);
+        int number = variant(tokens);
+        return number == RECOMMENDED || (number > 0 && laligaSignal(tokens));
+    }
+
     // Cuanto se parece un canal de la lista a la senal que pide el partido.
     // La senal recomendada (4) gana siempre que exista; despues, el nombre exacto.
     private static int rank(List<String> candidate, List<String> target, String name) {
@@ -100,6 +116,9 @@ public class Names {
             score = 200;
         } else if (same) {
             score = 100;
+        } else if (number > 0 && laligaSignal(target) && laligaSignal(candidate)) {
+            // En M+ / DAZN LaLiga la senal numerada va antes que la simple.
+            score = 150 + number;
         } else if (number > 0) {
             score = 60;
         } else {
