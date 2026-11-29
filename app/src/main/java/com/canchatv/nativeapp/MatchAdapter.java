@@ -3,6 +3,7 @@ package com.canchatv.nativeapp;
 import android.content.Context;
 import android.content.Intent;
 import android.graphics.Typeface;
+import android.graphics.drawable.Drawable;
 import android.graphics.drawable.GradientDrawable;
 import android.view.Gravity;
 import android.view.KeyEvent;
@@ -14,14 +15,16 @@ import android.widget.LinearLayout;
 import android.widget.TextView;
 
 import androidx.annotation.NonNull;
+import androidx.recyclerview.widget.LinearLayoutManager;
 import androidx.recyclerview.widget.RecyclerView;
 
 import com.bumptech.glide.Glide;
+import com.bumptech.glide.load.engine.DiskCacheStrategy;
 
 import java.util.ArrayList;
-import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.concurrent.ConcurrentHashMap;
 
 public class MatchAdapter extends RecyclerView.Adapter<RecyclerView.ViewHolder> {
 
@@ -31,7 +34,7 @@ public class MatchAdapter extends RecyclerView.Adapter<RecyclerView.ViewHolder> 
     private final List<Channel> channels;
     private final List<Object> rows = new ArrayList<>();
     // Senales ya cruzadas con la lista M3U: no se recalculan en cada movimiento del mando.
-    private final Map<String, List<Channel>> signalCache = new HashMap<>();
+    private final Map<String, List<Channel>> signalCache = new ConcurrentHashMap<>();
     // Arriba del primer partido: el foco vuelve a la pestana PARTIDOS.
     private Runnable exitUp;
 
@@ -54,6 +57,10 @@ public class MatchAdapter extends RecyclerView.Adapter<RecyclerView.ViewHolder> 
                 rows.add(section);
             }
             rows.add(match);
+        }
+        // El cruce de senales se hace aqui, una sola vez, y no mientras se baja por la lista.
+        for (Match match : matches) {
+            signalsFor(match);
         }
         notifyDataSetChanged();
     }
@@ -276,15 +283,30 @@ public class MatchAdapter extends RecyclerView.Adapter<RecyclerView.ViewHolder> 
 
         final int wanted = target;
         final int index = box.indexOfChild(button);
-        list.scrollToPosition(wanted);
-        list.post(new Runnable() {
+        RecyclerView.LayoutManager manager = list.getLayoutManager();
+        if (manager instanceof LinearLayoutManager) {
+            ((LinearLayoutManager) manager).scrollToPositionWithOffset(wanted, 0);
+        } else {
+            list.scrollToPosition(wanted);
+        }
+        focusRow(list, wanted, index, 0);
+        return true;
+    }
+
+    // La fila tarda un instante en existir tras el salto: se reintenta sin bloquear el mando.
+    private void focusRow(final RecyclerView list, final int position, final int index, final int attempt) {
+        list.postDelayed(new Runnable() {
             @Override
             public void run() {
-                RecyclerView.ViewHolder holder = list.findViewHolderForAdapterPosition(wanted);
-                if (holder == null) {
+                RecyclerView.ViewHolder holder = list.findViewHolderForAdapterPosition(position);
+                View row = holder == null ? null : holder.itemView;
+                if (row == null) {
+                    if (attempt < 6) {
+                        focusRow(list, position, index, attempt + 1);
+                    }
                     return;
                 }
-                View signals = holder.itemView.findViewById(R.id.match_signals);
+                View signals = row.findViewById(R.id.match_signals);
                 if (!(signals instanceof LinearLayout)) {
                     return;
                 }
@@ -294,8 +316,7 @@ public class MatchAdapter extends RecyclerView.Adapter<RecyclerView.ViewHolder> 
                 }
                 group.getChildAt(Math.min(index, group.getChildCount() - 1)).requestFocus();
             }
-        });
-        return true;
+        }, attempt == 0 ? 0 : 24);
     }
 
     private void bindSignalButton(TextView button, Channel channel) {
@@ -306,12 +327,13 @@ public class MatchAdapter extends RecyclerView.Adapter<RecyclerView.ViewHolder> 
     private void paintCrest(Context context, final ImageView view, Team team) {
         final String tag = team.logo;
         view.setTag(tag);
-        view.setBackground(crestCircle(context.getResources().getColor(R.color.card_focused)));
+        setCircleColor(view, context.getResources().getColor(R.color.card_focused));
 
         if (team.hasLogo()) {
             Glide.with(context)
                     .load(team.logo)
                     .dontAnimate()
+                    .diskCacheStrategy(DiskCacheStrategy.ALL)
                     .transform(new CrestTransform())
                     .into(view);
         } else {
@@ -324,10 +346,20 @@ public class MatchAdapter extends RecyclerView.Adapter<RecyclerView.ViewHolder> 
                 Object current = view.getTag();
                 boolean same = tag == null ? current == null : tag.equals(current);
                 if (same) {
-                    view.setBackground(crestCircle(color));
+                    setCircleColor(view, color);
                 }
             }
         });
+    }
+
+    // Se reutiliza el circulo de fondo en vez de crear uno nuevo en cada fila.
+    private static void setCircleColor(ImageView view, int color) {
+        Drawable background = view.getBackground();
+        if (background instanceof GradientDrawable) {
+            ((GradientDrawable) background).setColor(color);
+            return;
+        }
+        view.setBackground(crestCircle(color));
     }
 
     private static GradientDrawable crestCircle(int color) {
