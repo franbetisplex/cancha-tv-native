@@ -31,7 +31,7 @@ public class PlayerActivity extends Activity implements org.videolan.libvlc.Medi
 
     private static final int STEP = 10000;
     private static final int START_TIMEOUT = 15000;
-    private static final int VIDEO_TIMEOUT = 10000;
+    private static final int VIDEO_TIMEOUT = 8000;
 
     private LibVLC libVLC;
     private org.videolan.libvlc.MediaPlayer vlcPlayer;
@@ -264,11 +264,20 @@ public class PlayerActivity extends Activity implements org.videolan.libvlc.Medi
         video.setVisibility(View.VISIBLE);
 
         ArrayList<String> options = new ArrayList<>();
+        // Buffer corto y reloj de VLC sin espera: la imagen entra enseguida y la
+        // senal no se queda congelada en el primer segundo de reproduccion.
         options.add("--no-video-title-show");
         options.add("--http-reconnect");
+        options.add("--http-continuous");
         options.add("--http-user-agent=" + Config.USER_AGENT);
-        options.add("--network-caching=2000");
-        options.add("--live-caching=2000");
+        options.add("--network-caching=800");
+        options.add("--live-caching=800");
+        options.add("--file-caching=300");
+        options.add("--sout-mux-caching=800");
+        options.add("--clock-jitter=0");
+        options.add("--clock-synchro=0");
+        options.add("--drop-late-frames");
+        options.add("--skip-frames");
         libVLC = new LibVLC(getApplicationContext(), options);
 
         vlcPlayer = new org.videolan.libvlc.MediaPlayer(libVLC);
@@ -278,8 +287,10 @@ public class PlayerActivity extends Activity implements org.videolan.libvlc.Medi
 
         Media media = new Media(libVLC, Uri.parse(address));
         media.setHWDecoderEnabled(true, false);
-        media.addOption(":network-caching=2000");
-        media.addOption(":live-caching=2000");
+        media.addOption(":network-caching=800");
+        media.addOption(":live-caching=800");
+        media.addOption(":clock-jitter=0");
+        media.addOption(":clock-synchro=0");
         media.addOption(":http-reconnect");
         media.addOption(":http-user-agent=" + Config.USER_AGENT);
         vlcPlayer.setMedia(media);
