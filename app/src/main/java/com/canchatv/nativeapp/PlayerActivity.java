@@ -30,8 +30,8 @@ public class PlayerActivity extends Activity implements org.videolan.libvlc.Medi
     public static final String EXTRA_URL = "channel_url";
 
     private static final int STEP = 10000;
-    private static final int START_TIMEOUT = 15000;
-    private static final int VIDEO_TIMEOUT = 8000;
+    private static final int START_TIMEOUT = 8000;
+    private static final int VIDEO_TIMEOUT = 6000;
 
     private LibVLC libVLC;
     private org.videolan.libvlc.MediaPlayer vlcPlayer;
@@ -44,6 +44,8 @@ public class PlayerActivity extends Activity implements org.videolan.libvlc.Medi
 
     private final List<String[]> plan = new ArrayList<>();
     private int attempt = 0;
+    private int round = 0;
+    private int waits = 0;
     private int volume = 100;
     private boolean playing = false;
     private boolean hasVideo = false;
@@ -71,7 +73,33 @@ public class PlayerActivity extends Activity implements org.videolan.libvlc.Medi
     private final Runnable videoCheck = new Runnable() {
         @Override
         public void run() {
-            if (!hasVideo) {
+            if (hasVideo) {
+                return;
+            }
+            // Si VLC ya avanza es que la imagen esta al caer: una espera mas.
+            if (vlcPlayer != null && vlcPlayer.isPlaying() && vlcPlayer.getTime() > 0 && waits < 1) {
+                waits += 1;
+                main.postDelayed(videoCheck, VIDEO_TIMEOUT);
+                return;
+            }
+            next();
+        }
+    };
+
+    // El reproductor del televisor puede quedarse preparado pero sin imagen.
+    private final Runnable nativeCheck = new Runnable() {
+        @Override
+        public void run() {
+            if (nativePlayer == null || hasVideo) {
+                return;
+            }
+            int position;
+            try {
+                position = nativePlayer.getCurrentPosition();
+            } catch (Exception error) {
+                position = 0;
+            }
+            if (position <= 0) {
                 next();
             }
         }
@@ -125,8 +153,14 @@ public class PlayerActivity extends Activity implements org.videolan.libvlc.Medi
 
     private void start(int index) {
         if (index >= plan.size()) {
-            fail();
-            return;
+            // Segunda vuelta por si el fallo era del momento.
+            if (round < 1) {
+                round += 1;
+                index = 0;
+            } else {
+                fail();
+                return;
+            }
         }
         attempt = index;
         String[] step = plan.get(index);
@@ -163,6 +197,7 @@ public class PlayerActivity extends Activity implements org.videolan.libvlc.Medi
 
         playing = false;
         hasVideo = false;
+        waits = 0;
         message.setText(R.string.player_loading);
         message.setVisibility(View.VISIBLE);
 
@@ -197,6 +232,8 @@ public class PlayerActivity extends Activity implements org.videolan.libvlc.Medi
                 attachSurface();
                 mp.start();
                 message.setVisibility(View.GONE);
+                main.removeCallbacks(nativeCheck);
+                main.postDelayed(nativeCheck, VIDEO_TIMEOUT);
             }
         });
         nativePlayer.setOnInfoListener(new MediaPlayer.OnInfoListener() {
@@ -268,14 +305,10 @@ public class PlayerActivity extends Activity implements org.videolan.libvlc.Medi
         // senal no se queda congelada en el primer segundo de reproduccion.
         options.add("--no-video-title-show");
         options.add("--http-reconnect");
-        options.add("--http-continuous");
         options.add("--http-user-agent=" + Config.USER_AGENT);
-        options.add("--network-caching=800");
-        options.add("--live-caching=800");
+        options.add("--network-caching=1200");
+        options.add("--live-caching=1200");
         options.add("--file-caching=300");
-        options.add("--sout-mux-caching=800");
-        options.add("--clock-jitter=0");
-        options.add("--clock-synchro=0");
         options.add("--drop-late-frames");
         options.add("--skip-frames");
         libVLC = new LibVLC(getApplicationContext(), options);
@@ -287,10 +320,8 @@ public class PlayerActivity extends Activity implements org.videolan.libvlc.Medi
 
         Media media = new Media(libVLC, Uri.parse(address));
         media.setHWDecoderEnabled(true, false);
-        media.addOption(":network-caching=800");
-        media.addOption(":live-caching=800");
-        media.addOption(":clock-jitter=0");
-        media.addOption(":clock-synchro=0");
+        media.addOption(":network-caching=1200");
+        media.addOption(":live-caching=1200");
         media.addOption(":http-reconnect");
         media.addOption(":http-user-agent=" + Config.USER_AGENT);
         vlcPlayer.setMedia(media);
@@ -301,6 +332,7 @@ public class PlayerActivity extends Activity implements org.videolan.libvlc.Medi
     private void releasePlayers() {
         main.removeCallbacks(watchdog);
         main.removeCallbacks(videoCheck);
+        main.removeCallbacks(nativeCheck);
         if (nativePlayer != null) {
             final MediaPlayer old = nativePlayer;
             nativePlayer = null;
@@ -406,6 +438,8 @@ public class PlayerActivity extends Activity implements org.videolan.libvlc.Medi
             case KeyEvent.KEYCODE_NUMPAD_ENTER:
             case KeyEvent.KEYCODE_MEDIA_PLAY_PAUSE:
                 if (nativePlayer == null && vlcPlayer == null) {
+                    round = 0;
+                    waits = 0;
                     start(0);
                 } else if (playing) {
                     if (nativePlayer != null) {
