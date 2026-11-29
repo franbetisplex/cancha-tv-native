@@ -9,9 +9,11 @@ import android.view.ViewParent;
 import androidx.annotation.Nullable;
 import androidx.recyclerview.widget.RecyclerView;
 
-// Lista pensada para el mando: la fila enfocada queda centrada y quieta,
-// aunque el foco se mueva entre los botones de senal de esa misma fila.
+// Lista pensada para el mando: solo se mueve lo justo para que la fila enfocada
+// quede a la vista, asi el scroll baja al ritmo que baja el mando.
 public class TvRecyclerView extends RecyclerView {
+
+    private final Rect box = new Rect();
 
     public TvRecyclerView(Context context) {
         super(context);
@@ -33,15 +35,23 @@ public class TvRecyclerView extends RecyclerView {
             return super.requestChildRectangleOnScreen(child, rectangle, immediate);
         }
 
-        int margin = (int) (getResources().getDisplayMetrics().density * 20);
-        int top = row.getTop() - getPaddingTop();
-        int bottom = row.getBottom() - getPaddingTop();
+        int margin = (int) (getResources().getDisplayMetrics().density * 16);
+        // Si la fila es mas alta que la pantalla se vigila el boton enfocado.
+        View target = row.getHeight() > height ? child : row;
+        target.getDrawingRect(box);
+        offsetDescendantRectToMyCoords(target, box);
+        int top = box.top - getPaddingTop();
+        int bottom = box.bottom - getPaddingTop();
 
-        if (top >= margin && bottom <= height - margin) {
+        int dy = 0;
+        if (top < margin) {
+            dy = top - margin;
+        } else if (bottom > height - margin) {
+            dy = bottom - (height - margin);
+        }
+        if (dy == 0) {
             return false;
         }
-
-        int dy = top - (height - row.getHeight()) / 2;
         if (immediate) {
             scrollBy(0, dy);
         } else {
