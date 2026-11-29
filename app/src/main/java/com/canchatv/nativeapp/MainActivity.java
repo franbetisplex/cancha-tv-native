@@ -384,12 +384,14 @@ public class MainActivity extends Activity {
                         } else {
                             matches.clear();
                             matches.addAll(data);
-                            refreshList(matchesList, new Runnable() {
-                                @Override
-                                public void run() {
-                                    matchesAdapter.setMatches(matches);
-                                }
-                            });
+                            if (!matches.isEmpty()) {
+                                refreshList(matchesList, new Runnable() {
+                                    @Override
+                                    public void run() {
+                                        matchesAdapter.setMatches(matches);
+                                    }
+                                });
+                            }
                             matchesStatus = withStamp(getString(R.string.match_count, data.size()));
                         }
                         finishLoading();
