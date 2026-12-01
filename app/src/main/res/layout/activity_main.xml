@@ -10,6 +10,7 @@
         android:orientation="vertical">
 
         <LinearLayout
+            android:id="@+id/header"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
             android:background="@color/surface"
@@ -27,6 +28,7 @@
                 android:background="@drawable/brand_dot" />
 
             <TextView
+                android:id="@+id/brand"
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
                 android:letterSpacing="0.22"
@@ -120,6 +122,7 @@
             android:textStyle="bold" />
 
         <FrameLayout
+            android:id="@+id/list_area"
             android:layout_width="match_parent"
             android:layout_height="0dp"
             android:layout_weight="1"
@@ -160,6 +163,7 @@
         </FrameLayout>
 
         <LinearLayout
+            android:id="@+id/hint_bar"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
             android:background="@color/surface"
