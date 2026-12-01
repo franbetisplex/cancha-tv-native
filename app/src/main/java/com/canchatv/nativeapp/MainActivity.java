@@ -1,562 +1,181 @@
 package com.canchatv.nativeapp;
 
+import android.annotation.SuppressLint;
 import android.app.Activity;
-import android.content.pm.ActivityInfo;
+import android.graphics.Bitmap;
+import android.graphics.Color;
 import android.os.Bundle;
-import android.os.Handler;
-import android.os.Looper;
 import android.view.KeyEvent;
 import android.view.View;
 import android.view.ViewGroup;
-import android.view.ViewTreeObserver;
+import android.webkit.WebChromeClient;
+import android.webkit.WebSettings;
+import android.webkit.WebView;
+import android.webkit.WebViewClient;
+import android.widget.FrameLayout;
 import android.widget.ProgressBar;
 import android.widget.TextView;
 
-import androidx.recyclerview.widget.GridLayoutManager;
-import androidx.recyclerview.widget.LinearLayoutManager;
-import androidx.recyclerview.widget.RecyclerView;
-
-import java.text.SimpleDateFormat;
-import java.util.ArrayList;
-import java.util.Date;
-import java.util.LinkedHashMap;
-import java.util.List;
-import java.util.Locale;
-import java.util.Map;
-
+// La app muestra exactamente la misma interfaz que la web: carga la web publicada.
 public class MainActivity extends Activity {
 
-    private static final int TAB_MATCHES = 0;
-    private static final int TAB_CHANNELS = 1;
+    private static final String HOME_URL = "https://cancha-tv-copy-1a6419b3.base44.app/";
 
-    private TextView tabMatches;
-    private TextView tabChannels;
-    private TextView status;
-    private TextView pageTitle;
+    private WebView web;
     private ProgressBar loader;
-    private RecyclerView matchesList;
-    private RecyclerView channelsGrid;
+    private TextView error;
+    private FrameLayout videoHolder;
+    private View customView;
+    private WebChromeClient.CustomViewCallback customViewCallback;
 
-    private final Handler main = new Handler(Looper.getMainLooper());
-    private final List<Match> matches = new ArrayList<>();
-    private final List<Channel> channels = new ArrayList<>();
-    // Canal -> programa que esta echando ahora (se rellena con la guia).
-    private final Map<String, String> nowTitles = new LinkedHashMap<>();
-
-    private MatchAdapter matchesAdapter;
-    private ChannelAdapter channelsAdapter;
-
-    private int tab = TAB_MATCHES;
-    private boolean phone = false;
-    private boolean firstRun = true;
-    private boolean initialFocusDone = false;
-    private int pending = 1;
-    private String matchesStatus = "";
-    private String channelsStatus = "";
-    private long lastLoad = 0;
-    private int lastIndex = 0;
-
+    @SuppressLint("SetJavaScriptEnabled")
     @Override
     protected void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
         setContentView(R.layout.activity_main);
 
-        tabMatches = findViewById(R.id.tab_matches);
-        tabChannels = findViewById(R.id.tab_channels);
-        status = findViewById(R.id.status);
-        pageTitle = findViewById(R.id.page_title);
+        web = findViewById(R.id.web_view);
         loader = findViewById(R.id.loader);
-        matchesList = findViewById(R.id.matches_grid);
-        channelsGrid = findViewById(R.id.channels_grid);
+        error = findViewById(R.id.error);
+        videoHolder = findViewById(R.id.video_holder);
 
-        // En un movil se maneja con el dedo: cabecera compacta y dos columnas.
-        phone = Device.isPhone(this);
-        if (phone) {
-            applyPhoneLayout();
-        }
+        web.setBackgroundColor(Color.parseColor("#05070C"));
 
-        matchesList.setHasFixedSize(true);
-        channelsGrid.setHasFixedSize(true);
-        matchesList.setLayoutManager(new LinearLayoutManager(this));
-        // Los canales van en rejilla, como en el diseno nuevo.
-        channelsGrid.setLayoutManager(new GridLayoutManager(this, phone ? 2 : 3));
+        WebSettings settings = web.getSettings();
+        settings.setJavaScriptEnabled(true);
+        settings.setDomStorageEnabled(true);
+        settings.setDatabaseEnabled(true);
+        settings.setMediaPlaybackRequiresUserGesture(false);
+        settings.setUseWideViewPort(true);
+        settings.setLoadWithOverviewMode(true);
+        settings.setMixedContentMode(WebSettings.MIXED_CONTENT_ALWAYS_ALLOW);
+        settings.setCacheMode(WebSettings.LOAD_DEFAULT);
 
-        // Sin animaciones al refrescar: la lista no parpadea ni pierde el foco.
-        matchesList.setItemAnimator(null);
-        channelsGrid.setItemAnimator(null);
-
-        matchesAdapter = new MatchAdapter(channels);
-        matchesAdapter.setOnExitUp(new Runnable() {
+        web.setWebViewClient(new WebViewClient() {
             @Override
-            public void run() {
-                tabMatches.requestFocus();
+            public void onPageStarted(WebView view, String url, Bitmap favicon) {
+                error.setVisibility(View.GONE);
+            }
+
+            @Override
+            public void onPageFinished(WebView view, String url) {
+                loader.setVisibility(View.GONE);
+            }
+
+            @Override
+            public void onReceivedError(WebView view, int errorCode, String description, String failingUrl) {
+                loader.setVisibility(View.GONE);
+                error.setVisibility(View.VISIBLE);
             }
         });
-        channelsAdapter = new ChannelAdapter(channels, nowTitles);
-        matchesList.setAdapter(matchesAdapter);
-        channelsGrid.setAdapter(channelsAdapter);
 
-        matchesList.setItemViewCacheSize(24);
-        channelsGrid.setItemViewCacheSize(24);
-
-        // Se recuerda donde esta el foco para no perderlo cuando llegan los datos.
-        getWindow().getDecorView().getViewTreeObserver().addOnGlobalFocusChangeListener(
-                new ViewTreeObserver.OnGlobalFocusChangeListener() {
-                    @Override
-                    public void onGlobalFocusChanged(View oldFocus, View newFocus) {
-                        int index = indexOf(visibleList(), newFocus);
-                        if (index >= 0) {
-                            lastIndex = index;
-                        }
-                    }
-                });
-
-        // Con el mando: ABAJO desde las pestanas entra directamente en la lista.
-        View.OnKeyListener downIntoList = new View.OnKeyListener() {
+        // Video a pantalla completa.
+        web.setWebChromeClient(new WebChromeClient() {
             @Override
-            public boolean onKey(View view, int keyCode, KeyEvent event) {
-                if (event.getAction() == KeyEvent.ACTION_DOWN && keyCode == KeyEvent.KEYCODE_DPAD_DOWN) {
-                    int wanted = view == tabChannels ? TAB_CHANNELS : TAB_MATCHES;
-                    if (wanted != tab) {
-                        showTab(wanted);
-                    } else {
-                        focusFirst(visibleList());
-                    }
-                    return true;
+            public void onShowCustomView(View view, CustomViewCallback callback) {
+                if (customView != null) {
+                    callback.onCustomViewHidden();
+                    return;
                 }
-                return false;
+                customView = view;
+                customViewCallback = callback;
+                videoHolder.addView(view, new FrameLayout.LayoutParams(
+                        ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
+                web.setVisibility(View.GONE);
             }
-        };
-        tabMatches.setOnKeyListener(downIntoList);
-        tabChannels.setOnKeyListener(downIntoList);
 
-        tabMatches.setOnClickListener(new View.OnClickListener() {
             @Override
-            public void onClick(View view) {
-                showTab(TAB_MATCHES);
+            public void onHideCustomView() {
+                if (customView == null) {
+                    return;
+                }
+                videoHolder.removeView(customView);
+                customView = null;
+                web.setVisibility(View.VISIBLE);
+                if (customViewCallback != null) {
+                    customViewCallback.onCustomViewHidden();
+                    customViewCallback = null;
+                }
             }
         });
-        tabChannels.setOnClickListener(new View.OnClickListener() {
+
+        error.setOnClickListener(new View.OnClickListener() {
             @Override
             public void onClick(View view) {
-                showTab(TAB_CHANNELS);
+                error.setVisibility(View.GONE);
+                loader.setVisibility(View.VISIBLE);
+                web.loadUrl(HOME_URL);
             }
         });
 
-        showTab(TAB_MATCHES);
-        reload();
+        loader.setVisibility(View.VISIBLE);
+        web.loadUrl(HOME_URL);
+        web.requestFocus();
     }
 
-    // Cada vez que se entra en la app (o se vuelve de un canal) los datos se actualizan solos.
-    @Override
-    protected void onResume() {
-        super.onResume();
-        if (firstRun) {
-            firstRun = false;
-            return;
-        }
-        // Si los datos son recientes no se vuelve a pedir todo: evita tirones al volver.
-        if (System.currentTimeMillis() - lastLoad < 60000) {
-            return;
-        }
-        reload();
-    }
-
-    private TextView activeTab() {
-        return tab == TAB_CHANNELS ? tabChannels : tabMatches;
-    }
-
-    // Mando: ARRIBA desde el primer elemento vuelve a la pestana activa.
+    // El mando: flechas y OK llegan a la pagina como si fuera un teclado.
     @Override
     public boolean dispatchKeyEvent(KeyEvent event) {
-        if (event.getAction() == KeyEvent.ACTION_DOWN) {
-            View focus = getCurrentFocus();
-            int index = indexOf(visibleList(), focus);
-            if (focus != null && index >= 0 && tab == TAB_CHANNELS) {
-                if (event.getKeyCode() == KeyEvent.KEYCODE_DPAD_UP && index == 0) {
-                    activeTab().requestFocus();
-                    return true;
-                }
-            }
+        String key = keyName(event.getKeyCode());
+        if (key == null) {
+            return super.dispatchKeyEvent(event);
         }
-        return super.dispatchKeyEvent(event);
+        if (event.getAction() == KeyEvent.ACTION_DOWN && web != null) {
+            web.evaluateJavascript(script(key), null);
+        }
+        return true;
     }
 
-    // Mando: ATRAS vuelve a PARTIDOS.
+    private static String keyName(int code) {
+        switch (code) {
+            case KeyEvent.KEYCODE_DPAD_UP:
+                return "ArrowUp";
+            case KeyEvent.KEYCODE_DPAD_DOWN:
+                return "ArrowDown";
+            case KeyEvent.KEYCODE_DPAD_LEFT:
+                return "ArrowLeft";
+            case KeyEvent.KEYCODE_DPAD_RIGHT:
+                return "ArrowRight";
+            case KeyEvent.KEYCODE_DPAD_CENTER:
+            case KeyEvent.KEYCODE_ENTER:
+            case KeyEvent.KEYCODE_NUMPAD_ENTER:
+                return "Enter";
+            default:
+                return null;
+        }
+    }
+
+    private static String script(String key) {
+        return "(function(){"
+                + "var t=document.activeElement||document.body;"
+                + "var e=new KeyboardEvent('keydown',{key:'" + key + "',bubbles:true,cancelable:true});"
+                + "var free=t.dispatchEvent(e);"
+                + "if(free&&t.closest){var b=t.closest('button,a');if(b){b.click();}}"
+                + "})();";
+    }
+
     @Override
     public void onBackPressed() {
-        if (tab != TAB_MATCHES) {
-            showTab(TAB_MATCHES);
+        if (web != null && web.canGoBack()) {
+            web.goBack();
             return;
         }
         super.onBackPressed();
     }
 
-    private void reload() {
-        lastLoad = System.currentTimeMillis();
-        pending = 1;
-        loadFeed();
-    }
-
-    private String stamp() {
-        return new SimpleDateFormat("HH:mm", Locale.getDefault()).format(new Date());
-    }
-
-    private String withStamp(String text) {
-        return text + "  \u00b7  " + getString(R.string.updated_at, stamp());
-    }
-
-    private int color(int id) {
-        return getResources().getColor(id);
-    }
-
-    private void paintTab(TextView view, boolean active) {
-        view.setBackgroundResource(active ? R.drawable.tab_active : R.drawable.tab_background);
-        view.setTextColor(color(active ? R.color.background : R.color.text_muted));
-    }
-
-    private RecyclerView visibleList() {
-        return tab == TAB_CHANNELS ? channelsGrid : matchesList;
-    }
-
-    private String statusForTab() {
-        return tab == TAB_CHANNELS ? channelsStatus : matchesStatus;
-    }
-
-    private void showTab(int which) {
-        tab = which;
-        matchesList.setVisibility(which == TAB_MATCHES ? View.VISIBLE : View.GONE);
-        channelsGrid.setVisibility(which == TAB_CHANNELS ? View.VISIBLE : View.GONE);
-
-        // La pestana activa va rellena en verde; el resto, en gris.
-        paintTab(tabMatches, which == TAB_MATCHES);
-        paintTab(tabChannels, which == TAB_CHANNELS);
-        pageTitle.setText(which == TAB_CHANNELS ? R.string.tab_channels : R.string.title_matches);
-
-        status.setText(statusForTab());
-        focusFirst(visibleList());
-    }
-
-    private int dp(int value) {
-        return (int) (value * getResources().getDisplayMetrics().density);
-    }
-
-    // Movil: cabecera y margenes a medida de una pantalla de telefono.
-    private void applyPhoneLayout() {
-        setRequestedOrientation(ActivityInfo.SCREEN_ORIENTATION_PORTRAIT);
-
-        findViewById(R.id.header).setPadding(dp(14), dp(10), dp(14), dp(10));
-
-        TextView brand = findViewById(R.id.brand);
-        brand.setTextSize(18);
-
-        TextView[] tabs = new TextView[]{tabMatches, tabChannels};
-        for (TextView tabView : tabs) {
-            tabView.setTextSize(13);
-            tabView.setPadding(dp(14), dp(7), dp(14), dp(7));
-            ViewGroup.LayoutParams params = tabView.getLayoutParams();
-            if (params instanceof ViewGroup.MarginLayoutParams) {
-                ((ViewGroup.MarginLayoutParams) params).setMarginStart(dp(6));
-                tabView.setLayoutParams(params);
-            }
+    @Override
+    protected void onPause() {
+        if (web != null) {
+            web.onPause();
         }
-
-        // El aviso de actualizacion no cabe al lado de las pestanas.
-        status.setVisibility(View.GONE);
-
-        pageTitle.setTextSize(20);
-        pageTitle.setPadding(dp(16), dp(12), dp(16), dp(2));
-
-        findViewById(R.id.list_area).setPadding(dp(8), 0, dp(8), 0);
-
-        // Las pistas del mando no sirven con el dedo.
-        findViewById(R.id.hint_bar).setVisibility(View.GONE);
+        super.onPause();
     }
 
-    private void focusFirst(final RecyclerView grid) {
-        focusAt(grid, 0);
-    }
-
-    // Lleva el foco al primer elemento enfocable de esa posicion: en los partidos,
-    // el primer boton de senal (las cabeceras de competicion no cogen el foco).
-    private void focusAt(final RecyclerView grid, final int position) {
-        // Con el dedo no se pide el foco: el aro del mando sobra.
-        if (phone) {
-            return;
+    @Override
+    protected void onResume() {
+        super.onResume();
+        if (web != null) {
+            web.onResume();
         }
-        grid.post(new Runnable() {
-            @Override
-            public void run() {
-                RecyclerView.ViewHolder holder = grid.findViewHolderForAdapterPosition(position);
-                if (holder != null && focusInside(holder.itemView)) {
-                    return;
-                }
-                for (int i = 0; i < grid.getChildCount(); i++) {
-                    if (focusInside(grid.getChildAt(i))) {
-                        return;
-                    }
-                }
-            }
-        });
-    }
-
-    private boolean focusInside(View view) {
-        if (view.getVisibility() != View.VISIBLE) {
-            return false;
-        }
-        if (view.isFocusable() && view.requestFocus()) {
-            return true;
-        }
-        if (view instanceof ViewGroup) {
-            ViewGroup group = (ViewGroup) view;
-            for (int i = 0; i < group.getChildCount(); i++) {
-                if (focusInside(group.getChildAt(i))) {
-                    return true;
-                }
-            }
-        }
-        return false;
-    }
-
-    private void finishLoading() {
-        pending -= 1;
-        if (pending <= 0) {
-            loader.setVisibility(View.GONE);
-        }
-        status.setText(statusForTab());
-    }
-
-    private int focusedIndex(RecyclerView grid) {
-        View child = grid.getFocusedChild();
-        if (child == null) {
-            return -1;
-        }
-        RecyclerView.ViewHolder holder = grid.findContainingViewHolder(child);
-        return holder == null ? -1 : holder.getAdapterPosition();
-    }
-
-    // Al actualizar se mantiene el foco donde estaba.
-    private void restoreFocus(final RecyclerView grid, final int index) {
-        final int target = index < 0 ? lastIndex : index;
-        if (target < 0) {
-            return;
-        }
-        focusAt(grid, target);
-    }
-
-    // Refresca una lista sin que el scroll ni el foco den un salto.
-    private void refreshList(RecyclerView list, Runnable change) {
-        RecyclerView.LayoutManager manager = list.getLayoutManager();
-        int first = -1;
-        int offset = 0;
-        if (manager instanceof LinearLayoutManager) {
-            LinearLayoutManager linear = (LinearLayoutManager) manager;
-            first = linear.findFirstVisibleItemPosition();
-            View view = first < 0 ? null : linear.findViewByPosition(first);
-            offset = view == null ? 0 : view.getTop() - list.getPaddingTop();
-        }
-        int index = focusedIndex(list);
-        change.run();
-        if (first >= 0 && manager instanceof LinearLayoutManager) {
-            ((LinearLayoutManager) manager).scrollToPositionWithOffset(first, offset);
-        }
-        if (index >= 0) {
-            restoreFocus(list, index);
-        }
-    }
-
-    // Fuera los canales de LaLiga TV Bar: no se quieren en la lista.
-    private static List<Channel> withoutBlocked(List<Channel> list) {
-        if (list == null) {
-            return null;
-        }
-        List<Channel> kept = new ArrayList<>();
-        for (Channel channel : list) {
-            String flat = Names.normalize(channel.name).replace(" ", "");
-            if (flat.contains("liga") && (flat.contains("bar") || flat.contains("b4r"))) {
-                continue;
-            }
-            kept.add(channel);
-        }
-        return kept;
-    }
-
-    // Posicion del elemento de la lista al que pertenece una vista enfocada.
-    private int indexOf(RecyclerView grid, View view) {
-        if (grid == null || view == null) {
-            return -1;
-        }
-        View current = view;
-        while (current != null) {
-            if (current.getParent() == grid) {
-                RecyclerView.ViewHolder holder = grid.getChildViewHolder(current);
-                return holder == null ? -1 : holder.getAdapterPosition();
-            }
-            current = current.getParent() instanceof View ? (View) current.getParent() : null;
-        }
-        return -1;
-    }
-
-    // Partidos y canales en una sola peticion: las senales ya vienen cruzadas.
-    private void loadFeed() {
-        if (Config.TV_URL.isEmpty()) {
-            loadMatches();
-            loadChannels();
-            return;
-        }
-
-        new Thread(new Runnable() {
-            @Override
-            public void run() {
-                TvFeed feed = null;
-                String failure = null;
-                try {
-                    feed = TvFeed.parse(Http.get(Config.TV_URL));
-                } catch (Exception error) {
-                    failure = error.getMessage();
-                }
-
-                final TvFeed data = feed;
-
-                main.post(new Runnable() {
-                    @Override
-                    public void run() {
-                        if (data == null || data.matches.isEmpty()) {
-                            // Si el servicio nuevo no responde se usa el camino de siempre.
-                            pending = 2;
-                            loadMatches();
-                            loadChannels();
-                            return;
-                        }
-
-                        matches.clear();
-                        matches.addAll(data.matches);
-                        refreshList(matchesList, new Runnable() {
-                            @Override
-                            public void run() {
-                                matchesAdapter.setMatches(matches);
-                            }
-                        });
-                        matchesStatus = withStamp(getString(R.string.match_count, data.matches.size()));
-
-                        if (!data.channels.isEmpty()) {
-                            channels.clear();
-                            channels.addAll(data.channels);
-                            refreshList(channelsGrid, new Runnable() {
-                                @Override
-                                public void run() {
-                                    channelsAdapter.notifyDataSetChanged();
-                                }
-                            });
-                            channelsStatus = withStamp(getString(R.string.channel_count, data.channels.size()));
-                        }
-
-                        if (!initialFocusDone && tab == TAB_MATCHES) {
-                            initialFocusDone = true;
-                            focusFirst(matchesList);
-                        }
-                        finishLoading();
-                    }
-                });
-            }
-        }).start();
-    }
-
-    private void loadMatches() {
-        if (Config.MATCHES_URL.isEmpty()) {
-            matchesStatus = getString(R.string.no_matches_source);
-            finishLoading();
-            return;
-        }
-
-        new Thread(new Runnable() {
-            @Override
-            public void run() {
-                List<Match> result = null;
-                String failure = null;
-                try {
-                    result = MatchParser.parse(Http.postJson(Config.MATCHES_URL, "{}"));
-                } catch (Exception error) {
-                    failure = error.getMessage();
-                }
-
-                final List<Match> data = result;
-                final String message = failure;
-
-                main.post(new Runnable() {
-                    @Override
-                    public void run() {
-                        if (data == null || data.isEmpty()) {
-                            matchesStatus = message == null ? getString(R.string.no_matches) : getString(R.string.load_error, message);
-                        } else {
-                            matches.clear();
-                            matches.addAll(data);
-                            refreshList(matchesList, new Runnable() {
-                                @Override
-                                public void run() {
-                                    matchesAdapter.setMatches(matches);
-                                }
-                            });
-                            matchesStatus = withStamp(getString(R.string.match_count, data.size()));
-                            if (!initialFocusDone && tab == TAB_MATCHES) {
-                                initialFocusDone = true;
-                                focusFirst(matchesList);
-                            }
-                        }
-                        finishLoading();
-                    }
-                });
-            }
-        }).start();
-    }
-
-    private void loadChannels() {
-        if (Config.STREAMS_URL.isEmpty()) {
-            channelsStatus = getString(R.string.no_source);
-            finishLoading();
-            return;
-        }
-
-        new Thread(new Runnable() {
-            @Override
-            public void run() {
-                List<Channel> result = null;
-                String failure = null;
-                try {
-                    result = withoutBlocked(M3uParser.parse(Http.get(Config.STREAMS_URL)));
-                } catch (Exception error) {
-                    failure = error.getMessage();
-                }
-
-                final List<Channel> data = result;
-                final String message = failure;
-
-                main.post(new Runnable() {
-                    @Override
-                    public void run() {
-                        if (data == null || data.isEmpty()) {
-                            channelsStatus = message == null ? getString(R.string.no_channels) : getString(R.string.load_error, message);
-                        } else {
-                            channels.clear();
-                            channels.addAll(data);
-                            refreshList(channelsGrid, new Runnable() {
-                                @Override
-                                public void run() {
-                                    channelsAdapter.notifyDataSetChanged();
-                                }
-                            });
-                            refreshList(matchesList, new Runnable() {
-                                @Override
-                                public void run() {
-                                    matchesAdapter.setMatches(matches);
-                                }
-                            });
-                            channelsStatus = withStamp(getString(R.string.channel_count, data.size()));
-                        }
-                        finishLoading();
-                    }
-                });
-            }
-        }).start();
     }
 }
