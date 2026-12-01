@@ -289,6 +289,10 @@ public class MainActivity extends Activity {
         focusFirst(visibleList());
     }
 
+    private int dp(int value) {
+        return (int) (value * getResources().getDisplayMetrics().density);
+    }
+
     // Movil: cabecera y margenes a medida de una pantalla de telefono.
     private void applyPhoneLayout() {
         setRequestedOrientation(ActivityInfo.SCREEN_ORIENTATION_PORTRAIT);
