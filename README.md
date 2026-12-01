@@ -5,9 +5,10 @@ Todo se recorre con el mando a distancia.
 
 ## Versión
 
-- Última: **v1.23** (versionCode 28) — [cancha-tv-native-v28.apk](https://github.com/franbetisplex/cancha-tv-native/releases/download/apk/cancha-tv-native-v28.apk)
+- Última: **v1.24** (versionCode 29) — [cancha-tv-native-v29.apk](https://github.com/franbetisplex/cancha-tv-native/releases/download/apk/cancha-tv-native-v29.apk)
 - En M+ LaLiga se abre siempre la **Señal 4** y en DAZN LaLiga la señal numerada, marcada con ★; el resto de canales no cambia.
 - Toda la app resuelve los nombres por el DNS de Cloudflare (**1.1.1.1**), en `CloudflareDns.java`.
+- En el móvil se maneja con el dedo: partidos en vertical, canales en dos columnas, y en el reproductor barra táctil con volver, pausa, saltos y pantalla completa.
 
 ## Datos
 
