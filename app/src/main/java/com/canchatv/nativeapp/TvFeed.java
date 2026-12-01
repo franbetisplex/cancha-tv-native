@@ -60,7 +60,7 @@ public class TvFeed {
         return flat.contains("liga") && (flat.contains("bar") || flat.contains("b4r"));
     }
 
-    private static Match match(JSONObject item) {
+    private static Match match(JSONObject item) throws Exception {
         Match match = new Match();
         match.competition = item.optString("competition");
         match.time = item.optString("time");
