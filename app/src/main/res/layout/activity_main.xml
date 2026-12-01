@@ -56,24 +56,6 @@
                 android:textStyle="bold" />
 
             <TextView
-                android:id="@+id/tab_guide"
-                android:layout_width="wrap_content"
-                android:layout_height="wrap_content"
-                android:layout_marginStart="10dp"
-                android:background="@drawable/tab_background"
-                android:clickable="true"
-                android:focusable="true"
-                android:letterSpacing="0.14"
-                android:paddingStart="24dp"
-                android:paddingTop="10dp"
-                android:paddingEnd="24dp"
-                android:paddingBottom="10dp"
-                android:text="@string/tab_guide"
-                android:textColor="@color/text_muted"
-                android:textSize="16sp"
-                android:textStyle="bold" />
-
-            <TextView
                 android:id="@+id/tab_channels"
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
@@ -138,17 +120,6 @@
                 android:overScrollMode="never"
                 android:paddingTop="8dp"
                 android:paddingBottom="24dp" />
-
-            <com.canchatv.nativeapp.TvRecyclerView
-                android:id="@+id/guide_grid"
-                android:layout_width="match_parent"
-                android:layout_height="match_parent"
-                android:clipToPadding="false"
-                android:focusable="false"
-                android:overScrollMode="never"
-                android:paddingTop="8dp"
-                android:paddingBottom="24dp"
-                android:visibility="gone" />
 
             <com.canchatv.nativeapp.TvRecyclerView
                 android:id="@+id/channels_grid"
