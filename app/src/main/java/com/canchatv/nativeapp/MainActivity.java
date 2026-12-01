@@ -1,6 +1,7 @@
 package com.canchatv.nativeapp;
 
 import android.app.Activity;
+import android.content.pm.ActivityInfo;
 import android.os.Bundle;
 import android.os.Handler;
 import android.os.Looper;
@@ -51,6 +52,7 @@ public class MainActivity extends Activity {
     private GuideAdapter guideAdapter;
 
     private int tab = TAB_MATCHES;
+    private boolean phone = false;
     private boolean firstRun = true;
     private boolean initialFocusDone = false;
     private int pending = 2;
@@ -78,13 +80,19 @@ public class MainActivity extends Activity {
         guideList = findViewById(R.id.guide_grid);
         channelsGrid = findViewById(R.id.channels_grid);
 
+        // En un movil se maneja con el dedo: cabecera compacta y dos columnas.
+        phone = Device.isPhone(this);
+        if (phone) {
+            applyPhoneLayout();
+        }
+
         matchesList.setHasFixedSize(true);
         guideList.setHasFixedSize(true);
         channelsGrid.setHasFixedSize(true);
         matchesList.setLayoutManager(new LinearLayoutManager(this));
         guideList.setLayoutManager(new LinearLayoutManager(this));
         // Los canales van en rejilla, como en el diseno nuevo.
-        channelsGrid.setLayoutManager(new GridLayoutManager(this, 3));
+        channelsGrid.setLayoutManager(new GridLayoutManager(this, phone ? 2 : 3));
 
         // Sin animaciones al refrescar: la lista no parpadea ni pierde el foco.
         matchesList.setItemAnimator(null);
@@ -281,6 +289,38 @@ public class MainActivity extends Activity {
         focusFirst(visibleList());
     }
 
+    // Movil: cabecera y margenes a medida de una pantalla de telefono.
+    private void applyPhoneLayout() {
+        setRequestedOrientation(ActivityInfo.SCREEN_ORIENTATION_PORTRAIT);
+
+        findViewById(R.id.header).setPadding(dp(14), dp(10), dp(14), dp(10));
+
+        TextView brand = findViewById(R.id.brand);
+        brand.setTextSize(18);
+
+        TextView[] tabs = new TextView[]{tabMatches, tabGuide, tabChannels};
+        for (TextView tabView : tabs) {
+            tabView.setTextSize(13);
+            tabView.setPadding(dp(14), dp(7), dp(14), dp(7));
+            ViewGroup.LayoutParams params = tabView.getLayoutParams();
+            if (params instanceof ViewGroup.MarginLayoutParams) {
+                ((ViewGroup.MarginLayoutParams) params).setMarginStart(dp(6));
+                tabView.setLayoutParams(params);
+            }
+        }
+
+        // El aviso de actualizacion no cabe al lado de las pestanas.
+        status.setVisibility(View.GONE);
+
+        pageTitle.setTextSize(20);
+        pageTitle.setPadding(dp(16), dp(12), dp(16), dp(2));
+
+        findViewById(R.id.list_area).setPadding(dp(8), 0, dp(8), 0);
+
+        // Las pistas del mando no sirven con el dedo.
+        findViewById(R.id.hint_bar).setVisibility(View.GONE);
+    }
+
     private void focusFirst(final RecyclerView grid) {
         focusAt(grid, 0);
     }
@@ -288,6 +328,10 @@ public class MainActivity extends Activity {
     // Lleva el foco al primer elemento enfocable de esa posicion: en los partidos,
     // el primer boton de senal (las cabeceras de competicion no cogen el foco).
     private void focusAt(final RecyclerView grid, final int position) {
+        // Con el dedo no se pide el foco: el aro del mando sobra.
+        if (phone) {
+            return;
+        }
         grid.post(new Runnable() {
             @Override
             public void run() {
