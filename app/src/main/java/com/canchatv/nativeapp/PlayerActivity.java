@@ -51,6 +51,10 @@ public class PlayerActivity extends Activity {
     private boolean started = false;
     private boolean failed = false;
     private boolean visible = false;
+    private boolean touch = false;
+    private boolean fullscreen = false;
+    private View touchBar;
+    private TextView touchFull;
 
     private final Runnable hideOverlay = new Runnable() {
         @Override
@@ -99,6 +103,13 @@ public class PlayerActivity extends Activity {
         stateView = findViewById(R.id.player_state);
         titleView.setText(title == null ? "" : title);
         audio = (AudioManager) getSystemService(AUDIO_SERVICE);
+
+        // En el movil no hay mando: se toca la pantalla y salen los botones.
+        touch = Device.isPhone(this);
+        touchBar = findViewById(R.id.player_touch);
+        if (touch) {
+            setupTouchControls();
+        }
 
         ArrayList<String> options = new ArrayList<>();
         options.add("--http-user-agent=" + Config.USER_AGENT);
@@ -166,6 +177,79 @@ public class PlayerActivity extends Activity {
                 }
             }
         }).start();
+    }
+
+    // Controles para el dedo: tocar la imagen muestra u oculta la barra.
+    private void setupTouchControls() {
+        videoLayout.setOnClickListener(new View.OnClickListener() {
+            @Override
+            public void onClick(View view) {
+                setOverlay(!visible);
+            }
+        });
+        touchFull = findViewById(R.id.touch_full);
+        touchBar.setVisibility(View.GONE);
+        findViewById(R.id.touch_back).setOnClickListener(new View.OnClickListener() {
+            @Override
+            public void onClick(View view) {
+                finish();
+            }
+        });
+        findViewById(R.id.touch_rew).setOnClickListener(new View.OnClickListener() {
+            @Override
+            public void onClick(View view) {
+                seek(-SEEK_MS);
+            }
+        });
+        findViewById(R.id.touch_play).setOnClickListener(new View.OnClickListener() {
+            @Override
+            public void onClick(View view) {
+                togglePause();
+            }
+        });
+        findViewById(R.id.touch_ff).setOnClickListener(new View.OnClickListener() {
+            @Override
+            public void onClick(View view) {
+                seek(SEEK_MS);
+            }
+        });
+        touchFull.setOnClickListener(new View.OnClickListener() {
+            @Override
+            public void onClick(View view) {
+                setFullscreen(!fullscreen);
+            }
+        });
+        // Tocar el aviso de error vuelve a intentarlo.
+        errorText.setOnClickListener(new View.OnClickListener() {
+            @Override
+            public void onClick(View view) {
+                if (failed) {
+                    retryManually();
+                }
+            }
+        });
+        // El video arranca a pantalla completa y se puede quitar desde la barra.
+        setFullscreen(true);
+    }
+
+    // Pantalla completa: se ocultan las barras del sistema.
+    private void setFullscreen(boolean on) {
+        fullscreen = on;
+        View decor = getWindow().getDecorView();
+        if (on) {
+            decor.setSystemUiVisibility(View.SYSTEM_UI_FLAG_FULLSCREEN
+                    | View.SYSTEM_UI_FLAG_HIDE_NAVIGATION
+                    | View.SYSTEM_UI_FLAG_IMMERSIVE_STICKY
+                    | View.SYSTEM_UI_FLAG_LAYOUT_STABLE
+                    | View.SYSTEM_UI_FLAG_LAYOUT_FULLSCREEN
+                    | View.SYSTEM_UI_FLAG_LAYOUT_HIDE_NAVIGATION);
+        } else {
+            decor.setSystemUiVisibility(View.SYSTEM_UI_FLAG_VISIBLE);
+        }
+        if (touchFull != null) {
+            touchFull.setText(on ? "Salir de pantalla completa" : "Pantalla completa");
+        }
+        setOverlay(true);
     }
 
     // ---------- Reproduccion ----------
@@ -323,7 +407,11 @@ public class PlayerActivity extends Activity {
         visible = show;
         int state = show ? View.VISIBLE : View.GONE;
         overlayTop.setVisibility(state);
-        overlayBottom.setVisibility(state);
+        // Con el dedo, abajo salen botones en vez de las pistas del mando.
+        overlayBottom.setVisibility(touch ? View.GONE : state);
+        if (touchBar != null) {
+            touchBar.setVisibility(touch && show ? View.VISIBLE : View.GONE);
+        }
         handler.removeCallbacks(hideOverlay);
         if (show && mediaPlayer != null && mediaPlayer.isPlaying()) {
             handler.postDelayed(hideOverlay, OVERLAY_MS);
