@@ -3,6 +3,12 @@
 App nativa: partidos con sus señales y resultados, y canales de la lista M3U.
 Todo se recorre con el mando a distancia.
 
+## Versión
+
+- Última: **v1.23** (versionCode 28) — [cancha-tv-native-v28.apk](https://github.com/franbetisplex/cancha-tv-native/releases/download/apk/cancha-tv-native-v28.apk)
+- En M+ LaLiga se abre siempre la **Señal 4** y en DAZN LaLiga la señal numerada, marcada con ★; el resto de canales no cambia.
+- Toda la app resuelve los nombres por el DNS de Cloudflare (**1.1.1.1**), en `CloudflareDns.java`.
+
 ## Datos
 
 En `app/src/main/java/com/canchatv/nativeapp/Config.java`:
