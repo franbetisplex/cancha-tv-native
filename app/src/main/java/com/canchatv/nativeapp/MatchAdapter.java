@@ -151,13 +151,24 @@ public class MatchAdapter extends RecyclerView.Adapter<RecyclerView.ViewHolder> 
 
         List<Channel> resolved = new ArrayList<>();
         List<String> used = new ArrayList<>();
-        for (TvChannel channel : match.channels) {
-            Channel found = resolve(channel);
-            if (found == null || used.contains(found.url)) {
-                continue;
+        if (!match.signals.isEmpty()) {
+            // El servidor ya trae la senal cruzada con la lista de canales.
+            for (Signal signal : match.signals) {
+                if (signal.url == null || signal.url.isEmpty() || used.contains(signal.url)) {
+                    continue;
+                }
+                used.add(signal.url);
+                resolved.add(new Channel(signal.name, "", signal.url));
             }
-            used.add(found.url);
-            resolved.add(found);
+        } else {
+            for (TvChannel channel : match.channels) {
+                Channel found = resolve(channel);
+                if (found == null || used.contains(found.url)) {
+                    continue;
+                }
+                used.add(found.url);
+                resolved.add(found);
+            }
         }
         signalCache.put(key, resolved);
         return resolved;
