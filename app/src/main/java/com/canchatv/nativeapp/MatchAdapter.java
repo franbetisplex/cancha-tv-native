@@ -82,7 +82,9 @@ public class MatchAdapter extends RecyclerView.Adapter<RecyclerView.ViewHolder> 
         if (viewType == TYPE_SECTION) {
             return new SectionHolder(inflater.inflate(R.layout.item_section, parent, false));
         }
-        return new MatchHolder(inflater.inflate(R.layout.item_match, parent, false));
+        // En el movil el partido va en vertical: cabe en una pantalla estrecha.
+        int layout = Device.isPhone(parent.getContext()) ? R.layout.item_match_phone : R.layout.item_match;
+        return new MatchHolder(inflater.inflate(layout, parent, false));
     }
 
     @Override
@@ -186,15 +188,18 @@ public class MatchAdapter extends RecyclerView.Adapter<RecyclerView.ViewHolder> 
 
     private TextView createSignalButton(Context context) {
         TextView button = new TextView(context);
-        button.setTextSize(15);
+        // En el movil el boton se toca con el dedo: algo mas bajo y mas estrecho.
+        boolean phone = Device.isPhone(context);
+        button.setTextSize(phone ? 13 : 15);
         button.setLetterSpacing(0.02f);
         button.setTypeface(Typeface.DEFAULT_BOLD);
         button.setGravity(Gravity.CENTER);
-        button.setPadding(dp(context, 22), 0, dp(context, 22), 0);
+        int side = dp(context, phone ? 14 : 22);
+        button.setPadding(side, 0, side, 0);
 
         LinearLayout.LayoutParams params = new LinearLayout.LayoutParams(
                 LinearLayout.LayoutParams.WRAP_CONTENT,
-                dp(context, 46));
+                dp(context, phone ? 40 : 46));
         params.setMargins(0, 0, dp(context, 8), 0);
         button.setLayoutParams(params);
 
