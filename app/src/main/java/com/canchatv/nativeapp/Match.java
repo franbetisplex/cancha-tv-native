@@ -11,7 +11,10 @@ public class Match {
     public String start = "";
     public Team home = new Team();
     public Team away = new Team();
+    // Senales que pide el partido (nombre del proveedor y canal de la lista).
     public final List<TvChannel> channels = new ArrayList<>();
+    // Senales ya cruzadas con la lista de canales: nombre y direccion para abrir.
+    public final List<Signal> signals = new ArrayList<>();
 
     // Resultado: -1 mientras el partido no ha empezado.
     public int scoreHome = -1;
